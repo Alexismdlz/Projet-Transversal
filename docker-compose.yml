@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# Orchestrateur du projet transversal — Système de supervision SDMIS (Lyon)
+#   docker compose up -d --build   -> tout lancer
+#   docker compose up -d map       -> un seul service
+#   docker compose down            -> tout arrêter (les volumes sont conservés)
+# Chaque brique garde son propre compose dans son dossier ; tous partagent projet_net.
+# ---------------------------------------------------------------------------
+name: projet-trans
+
+include:
+  # --- Infra
+  - path: infra/portainer/docker-compose.yml
+    env_file: .env
+  - path: infra/keycloak/docker-compose.yml
+    env_file: .env
+
+  # --- Applications
+  - path: services/map/docker-compose.yml            # Web app : interfaces QG + Terrain
+    env_file: .env
+  - path: services/decision-mock/docker-compose.yml  # Mock « Décision Java » (+ simulation intégrée)
+    env_file: .env
+
+  # --- Branchements prévus (décommenter quand la brique existe)
+  # - path: services/decision-java/docker-compose.yml  # alias réseau « decision » -> retirer decision-mock
+  #   env_file: .env
+  # - path: services/simulation/docker-compose.yml     # POST http://decision:8080/api/simulation/...
+  #   env_file: .env
+  # - path: services/relais-microbit/docker-compose.yml # POST http://decision:8080/api/radio/...
+  #   env_file: .env
+  # - path: infra/postgres/docker-compose.yml          # BDD équipes / véhicules / incidents
+  #   env_file: .env

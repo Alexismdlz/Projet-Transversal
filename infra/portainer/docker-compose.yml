@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# Portainer CE — v1
+# Console d'administration des conteneurs du projet (Docker Desktop / WSL2).
+# UI : https://localhost:${PORTAINER_PORT:-9443}
+# ---------------------------------------------------------------------------
+services:
+  portainer:
+    container_name: portainer
+    image: portainer/portainer-ce:${PORTAINER_VERSION:-lts}
+    restart: unless-stopped
+    command: -H unix:///var/run/docker.sock
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      # Docker Desktop expose le socket du moteur Linux (WSL2) à ce chemin
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Même nom de volume que la version précédente => données conservées
+      - portainer_data:/data
+    ports:
+      - "${PORTAINER_PORT:-9443}:9443"   # UI HTTPS (certificat auto-signé)
+      # - "8000:8000"                     # Tunnel Edge Agent : inutile en local
+    networks:
+      - projet_net
+    labels:
+      projet.role: "infra"
+      projet.service: "portainer"
+
+volumes:
+  portainer_data:
+    name: portainer_data
+
+networks:
+  projet_net:
+    name: projet_net

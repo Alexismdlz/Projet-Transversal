@@ -1,0 +1,79 @@
+{
+  "realm": "sdmis",
+  "displayName": "SDMIS — Supervision",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 43200,
+  "roles": {
+    "realm": [
+      { "name": "operateur_qg", "description": "Opérateur du QG / hotline : supervision et validation des interventions" },
+      { "name": "equipe_terrain", "description": "Membre d'une équipe terrain : tablette embarquée" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "sdmis-web",
+      "name": "SDMIS — Web app",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "operateur",
+      "enabled": true,
+      "firstName": "Opérateur",
+      "lastName": "QG",
+      "email": "operateur@sdmis.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "operateur", "temporary": false }],
+      "realmRoles": ["operateur_qg"]
+    },
+    {
+      "username": "terrain1",
+      "enabled": true,
+      "firstName": "Équipe",
+      "lastName": "VSAV Confluence",
+      "email": "terrain1@sdmis.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "terrain1", "temporary": false }],
+      "realmRoles": ["equipe_terrain"]
+    },
+    {
+      "username": "terrain2",
+      "enabled": true,
+      "firstName": "Équipe",
+      "lastName": "FPT Corneille",
+      "email": "terrain2@sdmis.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "terrain2", "temporary": false }],
+      "realmRoles": ["equipe_terrain"]
+    },
+    {
+      "username": "chef",
+      "enabled": true,
+      "firstName": "Chef",
+      "lastName": "de garde",
+      "email": "chef@sdmis.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "chef", "temporary": false }],
+      "realmRoles": ["operateur_qg", "equipe_terrain"]
+    }
+  ]
+}

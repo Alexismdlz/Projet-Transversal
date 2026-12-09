@@ -1,0 +1,53 @@
+# Rendu au démarrage par l'image nginx officielle (envsubst) -> /etc/nginx/conf.d/default.conf
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json;
+
+    # DNS interne Docker : l'API est résolue à chaque requête, la web app
+    # démarre donc même si le service Décision n'est pas encore lancé.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $decision ${DECISION_UPSTREAM};
+
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location = /config.js {
+        add_header Cache-Control "no-store";
+    }
+
+    # Flux temps réel (SSE) : pas de buffer, connexion longue.
+    # Pas de log : le jeton passe en paramètre d'URL (EventSource ne gère pas les en-têtes).
+    location = /api/events {
+        access_log off;
+        proxy_pass http://$decision;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+    }
+
+    # API REST -> service Décision (mock ou Java)
+    location /api/ {
+        proxy_pass http://$decision;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /js/ {
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

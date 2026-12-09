@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+# Web app SDMIS (carte Mapbox) — v2
+# UI : http://localhost:${MAP_PORT:-8080}
+#   - interface QG / hotline  (rôle Keycloak operateur_qg)
+#   - interface Terrain       (rôle Keycloak equipe_terrain)
+# /api/* est relayé vers le service Décision (alias réseau « decision »).
+# ---------------------------------------------------------------------------
+services:
+  map:
+    container_name: map
+    build:
+      context: .
+    image: projet-trans/map:v2
+    restart: unless-stopped
+    environment:
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:?Renseigner MAPBOX_TOKEN dans .env}
+      MAP_STYLE: ${MAP_STYLE:-mapbox://styles/mapbox/light-v11}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-sdmis-web}
+      DECISION_UPSTREAM: ${DECISION_UPSTREAM:-decision:8080}
+    ports:
+      - "${MAP_PORT:-8080}:80"
+    networks:
+      - projet_net
+    labels:
+      projet.role: "app"
+      projet.service: "map"
+
+networks:
+  projet_net:
+    name: projet_net

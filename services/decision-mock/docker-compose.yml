@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# Mock « Décision Java » — v1
+# Simule Décision + Simulation incidents + Relais micro:bit + véhicules, le temps
+# que les vrais services existent. Le remplacer = donner l'alias « decision »
+# au conteneur Java sur projet_net et retirer ce service.
+# ---------------------------------------------------------------------------
+services:
+  decision-mock:
+    container_name: decision-mock
+    build:
+      context: .
+    image: projet-trans/decision-mock:v1
+    restart: unless-stopped
+    environment:
+      TERRAIN_AFFECTATIONS: ${TERRAIN_AFFECTATIONS:-terrain1:VSAV-CONF,terrain2:FPT-CORN,chef:VSAV-CORN}
+      INCIDENT_TOUTES_S: ${SIM_INCIDENT_TOUTES_S:-40}
+      FACTEUR_SIM: ${SIM_FACTEUR:-4}
+      DELAI_REFUS_S: "10"
+      AUTH_REQUISE: "true"
+    ports:
+      # Exposé uniquement pour déboguer (curl). La web app passe par /api via nginx.
+      - "${DECISION_MOCK_PORT:-8090}:8080"
+    networks:
+      projet_net:
+        aliases:
+          - decision
+    labels:
+      projet.role: "app"
+      projet.service: "decision-mock"
+
+networks:
+  projet_net:
+    name: projet_net
