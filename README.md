@@ -30,6 +30,11 @@ Pour voir le flux complet, ouvre deux fenêtres : une en `operateur`, une en `te
 
 Arrêt : `docker compose down`, ou `.\scripts\down.ps1`.
 
+## Mémoire partagée : `cerveau/`
+
+Contexte, décisions et leurs raisons, conventions, avancement, questions ouvertes, journal des sessions.
+**Toute session de travail (humaine ou assistée) commence par [`cerveau/README.md`](cerveau/README.md) et se termine en le mettant à jour.**
+
 ## Documentation
 
 - [Architecture, accès et branchements](docs/architecture.md)
