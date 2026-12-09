@@ -1,7 +1,7 @@
 // Interface Terrain (tablette embarquée) : ordre de mission, acceptation / refus
 // sous 10 s, suivi du trajet, fin d'intervention, remontée d'informations au QG.
-import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "./carte.js";
-import { esc, heure, distanceKm, toast, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "./ui.js";
+import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "../commun/js/carte.js";
+import { esc, heure, distanceKm, toast, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
 
 const MESSAGES_RAPIDES = ["Besoin de renfort", "Victime prise en charge", "Situation maîtrisée", "Accès difficile"];
 

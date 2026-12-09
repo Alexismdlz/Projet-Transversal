@@ -1,0 +1,112 @@
+:root {
+  --rouge: #b91c1c;
+  --rouge-fonce: #7f1d1d;
+  --fond: #f4f5f7;
+  --carte: #ffffff;
+  --bord: #e2e5ea;
+  --texte: #1f2933;
+  --doux: #6b7785;
+  --vert: #15803d;
+  --bleu: #2563eb;
+  --ambre: #d97706;
+  --rayon: 8px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texte); background: var(--fond); }
+#app { height: 100%; display: flex; flex-direction: column; }
+code { background: #eef0f3; padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
+[hidden] { display: none !important; }
+
+/* ---------- boutons ---------- */
+.btn {
+  font: inherit; font-weight: 600; cursor: pointer; padding: 7px 12px; border-radius: 6px;
+  border: 1px solid var(--bord); background: #fff; color: var(--texte); text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+}
+.btn:hover { background: #f1f3f6; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primaire { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+.btn-primaire:hover { background: var(--rouge-fonce); }
+.btn-ok { background: var(--vert); border-color: var(--vert); color: #fff; }
+.btn-ok:hover { background: #166534; }
+.btn-ko { background: #fff; border: 2px solid var(--rouge); color: var(--rouge); }
+.btn-discret { background: transparent; border-color: rgba(255, 255, 255, 0.25); color: inherit; }
+.btn-discret:hover { background: rgba(255, 255, 255, 0.1); }
+.btn.gros { width: 100%; padding: 16px; font-size: 18px; border-radius: 10px; }
+.lien { background: none; border: 0; color: #fff; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ---------- écrans plein page ---------- */
+.ecran { margin: auto; max-width: 640px; padding: 40px 24px; text-align: center; }
+.ecran h1 { margin: 16px 0 8px; font-size: 22px; }
+.ecran .sous { color: var(--doux); }
+.ecran .actions { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+.ecran .btn-discret { color: var(--doux); border-color: var(--bord); margin-top: 24px; }
+.logo { background: var(--rouge); color: #fff; font-weight: 800; letter-spacing: 1px; padding: 3px 8px; border-radius: 4px; font-size: 13px; }
+.logo.grand { display: inline-block; font-size: 22px; padding: 6px 14px; }
+.tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 24px; }
+.tuile {
+  display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 28px 20px;
+  background: var(--carte); border: 2px solid var(--bord); border-radius: 12px; text-decoration: none; color: inherit;
+}
+.tuile:hover { border-color: var(--rouge); }
+.tuile .icone { font-size: 40px; }
+.tuile strong { font-size: 18px; }
+.tuile small { color: var(--doux); }
+
+/* ---------- barre du haut ---------- */
+.barre {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px; background: #1b1f24; color: #e8eaed; flex-shrink: 0;
+}
+.marque, .droite { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.titre { font-weight: 700; }
+.zone { font-size: 12px; color: #9aa4af; border-left: 1px solid #3a4048; padding-left: 10px; }
+.utilisateur { font-size: 13px; color: #c3c9d0; overflow: hidden; text-overflow: ellipsis; }
+.flux { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.flux::before { content: "●"; margin-right: 5px; }
+.flux.ok { color: #4ade80; background: rgba(74, 222, 128, 0.1); }
+.flux.hors { color: #fbbf24; background: rgba(251, 191, 36, 0.1); }
+.vue { flex: 1; min-height: 0; }
+
+/* ---------- carte ---------- */
+.zone-carte { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.carte { position: absolute; inset: 0; }
+.flottant { position: absolute; top: 12px; left: 12px; z-index: 2; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.bandeau {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2;
+  background: #1b1f24; color: #fff; padding: 8px 14px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.legende {
+  position: absolute; left: 12px; bottom: 28px; z-index: 2; background: rgba(255, 255, 255, 0.95);
+  border-radius: 6px; padding: 8px 10px; font-size: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.legende div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.legende span { display: inline-flex; align-items: center; gap: 3px; }
+.legende i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* ---------- éléments partagés (fiches incident, statuts, jauges) ---------- */
+i.rond { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.note { color: var(--doux); font-size: 12px; margin: 4px 0; }
+.gravite { color: #fff; font-weight: 700; font-size: 12px; padding: 1px 7px; border-radius: 4px; }
+.meta { display: flex; gap: 10px; color: var(--doux); font-size: 12px; margin-top: 4px; }
+.desc { margin: 6px 0 0; font-size: 13px; }
+.jauge { height: 5px; background: #eef0f3; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.jauge span { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, var(--rouge)); transition: width 0.6s; }
+.jauge.grande { height: 12px; border-radius: 6px; }
+
+/* ---------- popups ---------- */
+.mapboxgl-popup-content { border-radius: var(--rayon); padding: 12px 14px; font: inherit; }
+
+/* ---------- toasts ---------- */
+#toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.toast { background: #1b1f24; color: #fff; padding: 9px 16px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); font-weight: 500; }
+.toast.ok { background: var(--vert); }
+.toast.erreur { background: var(--rouge); }
+.toast.alerte { background: var(--ambre); }
+
+/* ---------- petits écrans ---------- */
+@media (max-width: 900px) {
+  .zone, .utilisateur { display: none; }
+}

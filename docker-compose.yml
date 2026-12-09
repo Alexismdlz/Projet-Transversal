@@ -15,7 +15,11 @@ include:
     env_file: .env
 
   # --- Applications
-  - path: services/map/docker-compose.yml            # Web app : interfaces QG + Terrain
+  - path: services/portail/docker-compose.yml        # Entrée unique : connexion + redirection :8080
+    env_file: .env
+  - path: services/app-qg/docker-compose.yml         # App QG / Hotline        :8083
+    env_file: .env
+  - path: services/app-terrain/docker-compose.yml    # App Terrain (tablettes) :8082
     env_file: .env
   - path: services/decision-mock/docker-compose.yml  # Mock « Décision Java » (+ simulation intégrée)
     env_file: .env

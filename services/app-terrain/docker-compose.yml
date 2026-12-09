@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# App Terrain (tablettes des camions) — rôle Keycloak equipe_terrain
+# UI : http://localhost:${TERRAIN_PORT:-8082}
+# /api/* est relayé vers le service Décision (alias réseau « decision »).
+# ---------------------------------------------------------------------------
+services:
+  app-terrain:
+    container_name: app-terrain
+    build:
+      context: .
+      additional_contexts:
+        commun: ../commun
+    image: projet-trans/app-terrain:v1
+    restart: unless-stopped
+    environment:
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:?Renseigner MAPBOX_TOKEN dans .env}
+      MAP_STYLE: ${MAP_STYLE:-mapbox://styles/mapbox/light-v11}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
+      KEYCLOAK_CLIENT_ID: sdmis-terrain
+      PORTAIL_URL: ${PORTAIL_URL:-http://localhost:8080}
+      QG_URL: ${QG_URL:-http://localhost:8083}
+      TERRAIN_URL: ${TERRAIN_URL:-http://localhost:8082}
+      DECISION_UPSTREAM: ${DECISION_UPSTREAM:-decision:8080}
+    ports:
+      - "${TERRAIN_PORT:-8082}:80"
+    networks:
+      - projet_net
+    labels:
+      projet.role: "app"
+      projet.service: "app-terrain"
+
+networks:
+  projet_net:
+    name: projet_net

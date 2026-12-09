@@ -3,7 +3,7 @@
 Ce contrat est implémenté aujourd'hui par `services/decision-mock` (Node).
 Le **service Décision Java** doit respecter le même contrat pour remplacer le mock sans toucher à la web app.
 
-- Base : `http://decision:8080/api` sur le réseau `projet_net`. Le navigateur y accède via `http://localhost:8080/api` (proxy nginx).
+- Base : `http://decision:8080/api` sur le réseau `projet_net`. Le navigateur y accède via `/api` sur chaque app : `http://localhost:8083/api` (QG) et `http://localhost:8082/api` (Terrain), grâce au proxy nginx.
 - Format : JSON UTF-8. En cas d'erreur, la réponse est `{ "erreur": "message lisible" }` avec un code 4xx/5xx.
 - Les numéros entre parenthèses renvoient aux étapes de `docs/Sequence_SDMIS.png`.
 
@@ -17,6 +17,7 @@ Pour le flux SSE, le jeton passe dans `?access_token=<jwt>`, car `EventSource` n
 | Émetteur (`iss`) | `http://localhost:8081/realms/sdmis` |
 | Clés publiques (JWKS) | `http://keycloak:8080/realms/sdmis/protocol/openid-connect/certs` (depuis projet_net) |
 | Rôles | `realm_access.roles` contient `operateur_qg` et/ou `equipe_terrain` |
+| Clients (`azp`) | `sdmis-qg` (app QG) ou `sdmis-terrain` (app Terrain). Keycloak ne délivre ces jetons qu'aux utilisateurs ayant le rôle correspondant |
 | Identité | `preferred_username` |
 
 > ⚠️ Le mock **ne vérifie pas la signature** du jeton. Le service Java **doit** la vérifier, par exemple avec Spring Security et `oauth2ResourceServer().jwt()`, en utilisant le `jwk-set-uri` ci-dessus.

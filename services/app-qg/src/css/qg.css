@@ -1,0 +1,59 @@
+/* App QG / Hotline — styles spécifiques (le socle est dans /commun/css/base.css) */
+/* ---------- QG ---------- */
+.qg { display: flex; height: 100%; }
+.panneau { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--fond); border-right: 1px solid var(--bord); }
+.onglets { display: flex; border-bottom: 1px solid var(--bord); background: #fff; }
+.onglets button {
+  flex: 1; border: 0; background: none; padding: 11px 4px; font: inherit; font-weight: 600; color: var(--doux);
+  cursor: pointer; border-bottom: 3px solid transparent;
+}
+.onglets button.actif { color: var(--texte); border-bottom-color: var(--rouge); }
+.compteur { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--rouge); color: #fff; font-size: 12px; }
+.compteur.neutre { background: #64748b; }
+.liste { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.vide { color: var(--doux); text-align: center; margin-top: 30px; }
+.alerte { color: var(--rouge); font-weight: 600; font-size: 13px; margin: 8px 0 0; }
+
+.fiche { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 10px 12px; cursor: pointer; }
+.fiche:hover { border-color: #c5cbd3; }
+.fiche header { display: flex; align-items: center; gap: 8px; }
+.fiche header strong { flex: 1; }
+.statut { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #eef0f3; color: #475569; }
+.s-propose { background: #fef3c7; color: #92400e; }
+.s-en_attente_moyen { background: #fee2e2; color: var(--rouge); }
+.s-engage { background: #ffedd5; color: #9a3412; }
+.s-en_route { background: #dbeafe; color: #1e40af; }
+.s-sur_place { background: #ede9fe; color: #5b21b6; }
+.s-eteint { background: #dcfce7; color: #166534; }
+.affectation { display: flex; gap: 8px; margin-top: 10px; }
+.affectation select { flex: 1; min-width: 0; padding: 6px; font: inherit; border: 1px solid var(--bord); border-radius: 6px; }
+.moyen { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+
+.totaux { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--bord); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.liste h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--doux); }
+.ligne-veh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.ligne-veh:hover { background: #eef2f7; }
+.ligne-veh .droite { margin-left: auto; color: var(--doux); }
+
+.j { display: flex; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; background: #fff; }
+.j[data-incident] { cursor: pointer; }
+.j time { color: var(--doux); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.j-alerte { background: #fff7ed; }
+.j-terrain { background: #eff6ff; border-left: 3px solid var(--bleu); font-weight: 600; }
+
+/* ---------- popups ---------- */
+.pop.fiche { border: 0; padding: 0; cursor: default; min-width: 240px; }
+.pop p { margin: 6px 0 0; font-size: 13px; }
+.form-ajout { display: flex; flex-direction: column; gap: 8px; min-width: 250px; }
+.form-ajout h3 { margin: 0; font-size: 15px; }
+.form-ajout label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; }
+.form-ajout select, .form-ajout textarea { font: inherit; font-weight: 400; padding: 6px; border: 1px solid var(--bord); border-radius: 6px; resize: vertical; }
+.form-ajout .actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+
+@media (max-width: 900px) {
+  .qg { flex-direction: column-reverse; }
+  .panneau { width: 100%; height: 50%; border: 0; border-top: 1px solid var(--bord); }
+  .legende { display: none; }
+}

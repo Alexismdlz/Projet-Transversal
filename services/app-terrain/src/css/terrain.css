@@ -1,0 +1,37 @@
+/* App Terrain (tablette embarquée) — styles spécifiques (le socle est dans /commun/css/base.css) */
+/* ---------- Terrain ---------- */
+.terrain { display: flex; height: 100%; }
+.panneau-terrain {
+  width: 420px; flex-shrink: 0; overflow-y: auto; background: var(--fond); border-left: 1px solid var(--bord);
+  display: flex; flex-direction: column; gap: 12px; padding: 14px;
+}
+.bloc-vehicule { display: flex; align-items: center; justify-content: space-between; background: #fff; border-radius: var(--rayon); padding: 12px 14px; border: 1px solid var(--bord); }
+.bloc-vehicule strong { font-size: 20px; display: block; }
+.bloc-vehicule small { color: var(--doux); }
+.statut-veh { color: #fff; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+.mission { background: #fff; border: 1px solid var(--bord); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.mission h2 { margin: 0; font-size: 20px; }
+.mission.vide { text-align: center; color: var(--doux); }
+.mission.vide h2 { color: var(--texte); }
+.mission.urgente { border: 3px solid var(--ambre); animation: clignote 1s ease-in-out infinite alternate; }
+.mission.urgente h2 { color: var(--ambre); text-transform: uppercase; letter-spacing: 1px; }
+@keyframes clignote { from { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); } to { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); } }
+@media (prefers-reduced-motion: reduce) { .mission.urgente { animation: none; } }
+.details { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+.details .meta { margin: 0; }
+.distance { font-size: 28px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
+.choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compte { margin: 0; color: var(--doux); font-size: 13px; text-align: center; }
+.compte strong { color: var(--texte); font-size: 16px; }
+.bloc-messages { background: #fff; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 12px 14px; }
+.bloc-messages h3 { margin: 0 0 8px; font-size: 14px; }
+.rapides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rapides .btn { white-space: normal; padding: 10px 6px; }
+#form-msg { display: flex; gap: 6px; margin-top: 8px; }
+#form-msg input { flex: 1; min-width: 0; font: inherit; padding: 8px; border: 1px solid var(--bord); border-radius: 6px; }
+
+
+@media (max-width: 900px) {
+  .terrain { flex-direction: column-reverse; }
+  .panneau-terrain { width: 100%; height: 50%; border: 0; border-left: 0; border-bottom: 1px solid var(--bord); }
+}

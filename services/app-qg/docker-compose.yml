@@ -1,31 +1,34 @@
 # ---------------------------------------------------------------------------
-# Web app SDMIS (carte Mapbox) — v2
-# UI : http://localhost:${MAP_PORT:-8080}
-#   - interface QG / hotline  (rôle Keycloak operateur_qg)
-#   - interface Terrain       (rôle Keycloak equipe_terrain)
+# App QG / Hotline — rôle Keycloak operateur_qg
+# UI : http://localhost:${QG_PORT:-8083}
 # /api/* est relayé vers le service Décision (alias réseau « decision »).
 # ---------------------------------------------------------------------------
 services:
-  map:
-    container_name: map
+  app-qg:
+    container_name: app-qg
     build:
       context: .
-    image: projet-trans/map:v2
+      additional_contexts:
+        commun: ../commun
+    image: projet-trans/app-qg:v1
     restart: unless-stopped
     environment:
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:?Renseigner MAPBOX_TOKEN dans .env}
       MAP_STYLE: ${MAP_STYLE:-mapbox://styles/mapbox/light-v11}
       KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
-      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-sdmis-web}
+      KEYCLOAK_CLIENT_ID: sdmis-qg
+      PORTAIL_URL: ${PORTAIL_URL:-http://localhost:8080}
+      QG_URL: ${QG_URL:-http://localhost:8083}
+      TERRAIN_URL: ${TERRAIN_URL:-http://localhost:8082}
       DECISION_UPSTREAM: ${DECISION_UPSTREAM:-decision:8080}
     ports:
-      - "${MAP_PORT:-8080}:80"
+      - "${QG_PORT:-8083}:80"
     networks:
       - projet_net
     labels:
       projet.role: "app"
-      projet.service: "map"
+      projet.service: "app-qg"
 
 networks:
   projet_net:

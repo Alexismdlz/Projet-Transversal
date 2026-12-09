@@ -12,66 +12,151 @@
   "ssoSessionIdleTimeout": 43200,
   "roles": {
     "realm": [
-      { "name": "operateur_qg", "description": "Opérateur du QG / hotline : supervision et validation des interventions" },
-      { "name": "equipe_terrain", "description": "Membre d'une équipe terrain : tablette embarquée" }
+      { "name": "operateur_qg", "description": "Opérateur du QG / hotline : accès à l'app QG" },
+      { "name": "equipe_terrain", "description": "Membre d'une équipe terrain : accès à l'app Terrain (tablettes)" }
     ]
   },
+
   "clients": [
     {
-      "clientId": "sdmis-web",
-      "name": "SDMIS — Web app",
+      "clientId": "sdmis-portail",
+      "name": "SDMIS — Portail d'entrée",
+      "description": "Point d'entrée unique : après connexion, redirige vers l'app correspondant au rôle",
       "enabled": true,
       "publicClient": true,
-      "protocol": "openid-connect",
       "standardFlowEnabled": true,
-      "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
+      "rootUrl": "http://localhost:8080",
+      "baseUrl": "/",
       "redirectUris": ["http://localhost:8080/*"],
       "webOrigins": ["+"],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "+"
-      }
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" }
+    },
+    {
+      "clientId": "sdmis-qg",
+      "name": "SDMIS — App QG / Hotline",
+      "description": "Barrière : jeton délivré uniquement aux utilisateurs ayant le rôle operateur_qg",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "rootUrl": "http://localhost:8083",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:8083/*"],
+      "webOrigins": ["+"],
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "authenticationFlowBindingOverrides": { "browser": "5d0c1a10-0000-4000-8000-00000000a001" }
+    },
+    {
+      "clientId": "sdmis-terrain",
+      "name": "SDMIS — App Terrain (tablettes)",
+      "description": "Barrière : jeton délivré uniquement aux utilisateurs ayant le rôle equipe_terrain",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "rootUrl": "http://localhost:8082",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:8082/*"],
+      "webOrigins": ["+"],
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "authenticationFlowBindingOverrides": { "browser": "5d0c1a10-0000-4000-8000-00000000b001" }
     }
   ],
+
+  "authenticationFlows": [
+    {
+      "id": "5d0c1a10-0000-4000-8000-00000000a001",
+      "alias": "acces-qg",
+      "description": "Connexion à l'app QG : identification (SSO ou formulaire) puis refus si rôle operateur_qg absent",
+      "providerId": "basic-flow", "topLevel": true, "builtIn": false,
+      "authenticationExecutions": [
+        { "flowAlias": "acces-qg identification", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": true, "userSetupAllowed": false },
+        { "flowAlias": "acces-qg controle-role", "requirement": "CONDITIONAL", "priority": 20, "autheticatorFlow": true, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-qg identification", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false },
+        { "flowAlias": "acces-qg formulaire", "requirement": "ALTERNATIVE", "priority": 20, "autheticatorFlow": true, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-qg formulaire", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-qg controle-role", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorConfig": "acces-qg sans-role", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false },
+        { "authenticator": "deny-access-authenticator", "authenticatorConfig": "acces-qg refus", "requirement": "REQUIRED", "priority": 20, "autheticatorFlow": false, "userSetupAllowed": false }
+      ]
+    },
+
+    {
+      "id": "5d0c1a10-0000-4000-8000-00000000b001",
+      "alias": "acces-terrain",
+      "description": "Connexion à l'app Terrain : identification (SSO ou formulaire) puis refus si rôle equipe_terrain absent",
+      "providerId": "basic-flow", "topLevel": true, "builtIn": false,
+      "authenticationExecutions": [
+        { "flowAlias": "acces-terrain identification", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": true, "userSetupAllowed": false },
+        { "flowAlias": "acces-terrain controle-role", "requirement": "CONDITIONAL", "priority": 20, "autheticatorFlow": true, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-terrain identification", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false },
+        { "flowAlias": "acces-terrain formulaire", "requirement": "ALTERNATIVE", "priority": 20, "autheticatorFlow": true, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-terrain formulaire", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "acces-terrain controle-role", "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorConfig": "acces-terrain sans-role", "requirement": "REQUIRED", "priority": 10, "autheticatorFlow": false, "userSetupAllowed": false },
+        { "authenticator": "deny-access-authenticator", "authenticatorConfig": "acces-terrain refus", "requirement": "REQUIRED", "priority": 20, "autheticatorFlow": false, "userSetupAllowed": false }
+      ]
+    }
+  ],
+
+  "authenticatorConfig": [
+    { "alias": "acces-qg sans-role", "config": { "condUserRole": "operateur_qg", "negate": "true" } },
+    { "alias": "acces-qg refus", "config": { "denyErrorMessage": "Accès refusé : l'app QG est réservée aux opérateurs du QG (rôle operateur_qg)." } },
+    { "alias": "acces-terrain sans-role", "config": { "condUserRole": "equipe_terrain", "negate": "true" } },
+    { "alias": "acces-terrain refus", "config": { "denyErrorMessage": "Accès refusé : l'app Terrain est réservée aux équipes terrain (rôle equipe_terrain)." } }
+  ],
+
   "users": [
     {
-      "username": "operateur",
-      "enabled": true,
-      "firstName": "Opérateur",
-      "lastName": "QG",
-      "email": "operateur@sdmis.local",
-      "emailVerified": true,
+      "username": "operateur", "enabled": true, "firstName": "Opérateur", "lastName": "QG",
+      "email": "operateur@sdmis.local", "emailVerified": true,
       "credentials": [{ "type": "password", "value": "operateur", "temporary": false }],
       "realmRoles": ["operateur_qg"]
     },
     {
-      "username": "terrain1",
-      "enabled": true,
-      "firstName": "Équipe",
-      "lastName": "VSAV Confluence",
-      "email": "terrain1@sdmis.local",
-      "emailVerified": true,
+      "username": "terrain1", "enabled": true, "firstName": "Équipe", "lastName": "VSAV Confluence",
+      "email": "terrain1@sdmis.local", "emailVerified": true,
       "credentials": [{ "type": "password", "value": "terrain1", "temporary": false }],
       "realmRoles": ["equipe_terrain"]
     },
     {
-      "username": "terrain2",
-      "enabled": true,
-      "firstName": "Équipe",
-      "lastName": "FPT Corneille",
-      "email": "terrain2@sdmis.local",
-      "emailVerified": true,
+      "username": "terrain2", "enabled": true, "firstName": "Équipe", "lastName": "FPT Corneille",
+      "email": "terrain2@sdmis.local", "emailVerified": true,
       "credentials": [{ "type": "password", "value": "terrain2", "temporary": false }],
       "realmRoles": ["equipe_terrain"]
     },
     {
-      "username": "chef",
-      "enabled": true,
-      "firstName": "Chef",
-      "lastName": "de garde",
-      "email": "chef@sdmis.local",
-      "emailVerified": true,
+      "username": "chef", "enabled": true, "firstName": "Chef", "lastName": "de garde",
+      "email": "chef@sdmis.local", "emailVerified": true,
       "credentials": [{ "type": "password", "value": "chef", "temporary": false }],
       "realmRoles": ["operateur_qg", "equipe_terrain"]
     }

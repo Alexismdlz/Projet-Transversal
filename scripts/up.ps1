@@ -11,7 +11,9 @@ if (-not (Test-Path ".env")) {
 docker compose up -d --build
 if ($?) {
     Write-Host ""
-    Write-Host "Web app   : http://localhost:8080  (operateur / terrain1 / chef)" -ForegroundColor Green
+    Write-Host "Portail   : http://localhost:8080  (operateur / terrain1 / chef)" -ForegroundColor Green
+    Write-Host "App QG    : http://localhost:8083" -ForegroundColor Green
+    Write-Host "Terrain   : http://localhost:8082" -ForegroundColor Green
     Write-Host "Keycloak  : http://localhost:8081  (~30 s au premier démarrage)" -ForegroundColor Green
     Write-Host "Portainer : https://localhost:9443" -ForegroundColor Green
 }

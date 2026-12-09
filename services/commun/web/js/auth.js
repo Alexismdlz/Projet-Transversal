@@ -11,7 +11,7 @@ export async function initAuth({ url, realm, clientId }) {
     onLoad: "login-required",
     pkceMethod: "S256",
     checkLoginIframe: false,
-    responseMode: "query", // le fragment (#/qg, #/terrain) sert au routage
+    responseMode: "query",
   });
 
   // Rafraîchit le jeton avant expiration

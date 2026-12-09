@@ -1,7 +1,7 @@
 // Interface QG / hotline : supervision cartographique, ajout manuel d'incidents,
 // validation des pré-affectations, suivi des moyens, journal + messages terrain.
-import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "./carte.js";
-import { esc, heure, distanceKm, toast, LIB_INCIDENT, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "./ui.js";
+import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "../commun/js/carte.js";
+import { esc, heure, distanceKm, toast, LIB_INCIDENT, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
 
 const A_TRAITER = ["propose", "en_attente_moyen", "nouveau"];
 const EN_COURS = ["engage", "en_route", "sur_place", "eteint"];

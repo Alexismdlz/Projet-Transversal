@@ -47,6 +47,10 @@ server {
         add_header Cache-Control "no-cache";
     }
 
+    location /commun/ {
+        add_header Cache-Control "no-cache";
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

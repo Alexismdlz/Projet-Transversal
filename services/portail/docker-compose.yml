@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# Portail d'entrée SDMIS — http://localhost:${PORTAIL_PORT:-8080}
+# Connexion Keycloak puis redirection vers l'app correspondant au rôle :
+#   operateur_qg   -> app QG      (${QG_URL:-http://localhost:8083})
+#   equipe_terrain -> app Terrain (${TERRAIN_URL:-http://localhost:8082})
+# ---------------------------------------------------------------------------
+services:
+  portail:
+    container_name: portail
+    build:
+      context: .
+      additional_contexts:
+        commun: ../commun
+    image: projet-trans/portail:v1
+    restart: unless-stopped
+    environment:
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
+      KEYCLOAK_CLIENT_ID: sdmis-portail
+      PORTAIL_URL: ${PORTAIL_URL:-http://localhost:8080}
+      QG_URL: ${QG_URL:-http://localhost:8083}
+      TERRAIN_URL: ${TERRAIN_URL:-http://localhost:8082}
+    ports:
+      - "${PORTAIL_PORT:-8080}:80"
+    networks:
+      - projet_net
+    labels:
+      projet.role: "infra"
+      projet.service: "portail"
+
+networks:
+  projet_net:
+    name: projet_net
