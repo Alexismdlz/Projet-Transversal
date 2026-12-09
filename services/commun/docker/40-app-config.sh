@@ -6,7 +6,7 @@ set -e
 cat > /usr/share/nginx/html/config.js <<EOF
 window.MAP_CONFIG = {
   token: "${MAPBOX_TOKEN}",
-  style: "${MAP_STYLE:-mapbox://styles/mapbox/light-v11}",
+  style: "${MAP_STYLE:-mapbox://styles/mapbox/standard}",
   center: [4.8357, 45.7578],
   zoom: 12,
   bounds: [[4.60, 45.55], [5.15, 45.95]],

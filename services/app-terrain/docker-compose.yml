@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:?Renseigner MAPBOX_TOKEN dans .env}
-      MAP_STYLE: ${MAP_STYLE:-mapbox://styles/mapbox/light-v11}
+      MAP_STYLE: ${MAP_STYLE:-mapbox://styles/mapbox/standard}
       KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
       KEYCLOAK_CLIENT_ID: sdmis-terrain

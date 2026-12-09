@@ -6,6 +6,9 @@
  *   simulation d'incidents -> pré-affectation -> validation QG -> ordre de mission
  *   -> réponse radio (refus sous 10 s => réaffectation) -> positions GPS
  *   -> sur place -> baisse d'intensité -> fin d'intervention.
+ * Les véhicules roulent sur de vrais itinéraires routiers (API Directions de Mapbox, trafic en direct),
+ * départagés par l'état du trafic de la Métropole de Lyon (trafic.js), ou en ligne droite sans token.
+ * Le moyen proposé est le plus rapide en temps de trajet (API Matrix de Mapbox), pas le plus proche.
  * L'état est diffusé aux web apps en SSE (GET /api/events).
  *
  * Il est remplaçable par le vrai service Java : même contrat (docs/api.md)
@@ -14,6 +17,7 @@
  */
 const http = require("http");
 const { ZONE, ZONE_SIMULATION, CASERNES, VEHICULES, TYPES } = require("./data");
+const trafic = require("./trafic");
 
 const env = (k, d) => (process.env[k] ? process.env[k] : d);
 const PORT = +env("PORT", 8080);
@@ -25,6 +29,8 @@ const FACTEUR_SIM = +env("FACTEUR_SIM", 4); // accélère les trajets
 const DELAI_REFUS_S = +env("DELAI_REFUS_S", 10);
 const DELAI_FIN_AUTO_S = +env("DELAI_FIN_AUTO_S", 30);
 const AUTH_REQUISE = env("AUTH_REQUISE", "true") !== "false";
+const MAPBOX_TOKEN = env("MAPBOX_TOKEN", ""); // itinéraires routiers et temps de trajet ; vide => ligne droite
+const MAX_CANDIDATS = 9; // l'API Matrix « driving-traffic » accepte 10 points : 9 véhicules + l'incident
 // utilisateur Keycloak -> véhicule qu'il équipe (en prod : lecture BDD « équipe »)
 const AFFECTATIONS = Object.fromEntries(
   env("TERRAIN_AFFECTATIONS", "terrain1:VSAV-CONF,terrain2:FPT-CORN,chef:VSAV-CORN")
@@ -42,10 +48,13 @@ const vehicules = new Map(
   VEHICULES.map((v) => {
     const c = casernes.get(v.caserneId);
     return [v.id, { ...v, lng: c.lng, lat: c.lat, statut: "disponible", incidentId: null,
-                    reponseAvant: null, finAvant: null, pilote: PILOTES.has(v.id) }];
+                    reponseAvant: null, finAvant: null, pilote: PILOTES.has(v.id), cap: 0, etape: null }];
   })
 );
 const incidents = new Map();
+const itineraires = new Map(); // vehiculeId -> { vehiculeId, vers, coordinates, distanceKm, dureeS }
+const calculs = new Map(); // vehiculeId -> n° du calcul d'itinéraire en cours (ignore les réponses périmées)
+let seqCalcul = 0;
 const journal = [];
 let seqIncident = 0;
 let seqJournal = 0;
@@ -64,13 +73,145 @@ function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-/** Avance v vers cible de km (ligne droite). Retourne true si arrivé. */
-function avancer(v, cible, km) {
-  const d = distanceKm(v, cible);
-  if (d <= km) { v.lng = cible.lng; v.lat = cible.lat; return true; }
-  v.lng += ((cible.lng - v.lng) * km) / d;
-  v.lat += ((cible.lat - v.lat) * km) / d;
-  return false;
+/** Cap de a vers b en degrés (0 = nord, sens horaire). */
+function cap(a, b) {
+  const rad = (x) => (x * Math.PI) / 180;
+  const y = Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng));
+  return Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
+}
+
+// ----------------------------------------------------------------- itinéraires
+const cacheRoutes = new Map();
+
+/** Index du point de coords le plus proche de pos, en cherchant à partir de debut. */
+function indexProche(coords, pos, debut) {
+  let meilleur = debut;
+  let dmin = Infinity;
+  for (let k = debut; k < coords.length; k++) {
+    const d = distanceKm({ lng: coords[k][0], lat: coords[k][1] }, { lng: pos[0], lat: pos[1] });
+    if (d < dmin) { dmin = d; meilleur = k; }
+  }
+  return meilleur;
+}
+
+/** Manœuvres de guidage d'une route Directions, rattachées à un index du tracé. */
+function manoeuvres(route, coords) {
+  const liste = [];
+  let debut = 0;
+  for (const st of route.legs?.[0]?.steps || []) {
+    const m = st.maneuver || {};
+    if (!m.location) continue;
+    debut = indexProche(coords, m.location, debut);
+    liste.push({ point: debut, type: m.type, modifier: m.modifier || null, instruction: m.instruction || "", rue: st.name || "" });
+  }
+  return liste;
+}
+
+/**
+ * Trajet routier de a vers b : profil « driving-traffic » (trafic en direct de Mapbox) avec alternatives,
+ * départagées par les bouchons relevés par la Métropole de Lyon. Ligne droite en secours.
+ */
+async function trajet(a, b) {
+  const cle = [a.lng, a.lat, b.lng, b.lat].map((x) => x.toFixed(4)).join(",");
+  const cache = cacheRoutes.get(cle);
+  if (cache && Date.now() - cache.t < 120000) return cache.r; // le trafic change : cache court
+  let r = null;
+  if (MAPBOX_TOKEN) {
+    try {
+      const url = `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${a.lng},${a.lat};${b.lng},${b.lat}` +
+        `?geometries=geojson&overview=full&alternatives=true&steps=true&language=fr&access_token=${MAPBOX_TOKEN}`;
+      const rep = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      const routes = rep.ok ? (await rep.json()).routes || [] : [];
+      if (!routes.length) console.warn(`Directions : réponse ${rep.status}, ligne droite utilisée`);
+      for (const route of routes) {
+        const coords = route.geometry.coordinates.map(([x, y]) => [arrondi(x), arrondi(y)]);
+        const t = trafic.evaluer(coords);
+        const candidat = {
+          coordinates: coords, distanceKm: arrondi(route.distance / 1000, 2),
+          dureeS: Math.round(route.duration + t.penaliteS), bouchonsM: t.bouchonsM, manoeuvres: manoeuvres(route, coords),
+        };
+        if (!r || candidat.dureeS < r.dureeS) r = candidat;
+      }
+      if (routes.length > 1) console.log(`Itinéraire : ${routes.length} variantes, retenue ${Math.round(r.dureeS / 60)} min (${r.bouchonsM} m de bouchons)`);
+    } catch (e) {
+      console.warn(`Directions indisponible (${e.message}), ligne droite utilisée`);
+    }
+  }
+  if (!r) r = { coordinates: [], distanceKm: arrondi(distanceKm(a, b), 2), dureeS: Math.round((distanceKm(a, b) / VITESSE_KMH) * 3600), bouchonsM: 0, manoeuvres: [] };
+  // le tracé part exactement du véhicule et finit exactement sur la cible (les index de manœuvre suivent)
+  r.coordinates = [[a.lng, a.lat], ...r.coordinates, [b.lng, b.lat]];
+  r.manoeuvres = r.manoeuvres.map((m) => ({ ...m, point: m.point + 1 }));
+  if (cacheRoutes.size > 500) cacheRoutes.clear();
+  cacheRoutes.set(cle, { t: Date.now(), r });
+  return r;
+}
+
+/** Temps de trajet routier (trafic en direct) de chaque véhicule vers la cible : Map id -> { dureeS, distanceKm }. */
+async function tempsDeTrajet(vs, cible) {
+  const res = new Map();
+  if (!MAPBOX_TOKEN || !vs.length) return res;
+  try {
+    const coords = [...vs, cible].map((o) => `${o.lng},${o.lat}`).join(";");
+    const url = `https://api.mapbox.com/directions-matrix/v1/mapbox/driving-traffic/${coords}` +
+      `?sources=${vs.map((_, k) => k).join(";")}&destinations=${vs.length}&annotations=duration,distance&access_token=${MAPBOX_TOKEN}`;
+    const rep = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+    const d = await rep.json();
+    vs.forEach((v, k) => {
+      const duree = d.durations?.[k]?.[0];
+      if (duree != null) res.set(v.id, { dureeS: Math.round(duree), distanceKm: arrondi((d.distances?.[k]?.[0] ?? 0) / 1000, 2) });
+    });
+  } catch (e) {
+    console.warn(`Matrix indisponible (${e.message}) : classement à vol d'oiseau`);
+  }
+  return res;
+}
+
+/** Lance le calcul de l'itinéraire de v vers cible ; le véhicule attend sur place pendant le calcul. */
+function planifier(v, cible, vers) {
+  const n = ++seqCalcul;
+  calculs.set(v.id, n);
+  trajet(v, cible).then((r) => {
+    if (calculs.get(v.id) !== n) return; // mission changée entre-temps
+    calculs.delete(v.id);
+    const it = { vehiculeId: v.id, vers, ...r, coordinates: r.coordinates.map((c) => [...c]) };
+    it.coordinates[0] = [v.lng, v.lat];
+    itineraires.set(v.id, it);
+    v.etape = 1;
+    diffuser("itineraire", it);
+    majVehicule(v);
+  });
+}
+
+function effacerItineraire(v) {
+  calculs.delete(v.id);
+  v.etape = null;
+  if (itineraires.delete(v.id)) diffuser("itineraire", { vehiculeId: v.id, vers: null, coordinates: null, distanceKm: 0, dureeS: 0 });
+}
+
+/**
+ * Fait rouler v vers cible le long de son itinéraire (km parcourus à ce tick).
+ * Retourne true à l'arrivée. Sans itinéraire prêt, lance son calcul et attend.
+ */
+function rouler(v, cible, vers, km) {
+  const it = itineraires.get(v.id);
+  if (!it || it.vers !== vers) {
+    if (!calculs.has(v.id)) { effacerItineraire(v); planifier(v, cible, vers); }
+    return false;
+  }
+  const pts = it.coordinates;
+  while (km > 0 && v.etape < pts.length) {
+    const [lng, lat] = pts[v.etape];
+    const d = distanceKm(v, { lng, lat });
+    if (d > 0.0005) v.cap = cap(v, { lng, lat });
+    if (d <= km) { v.lng = lng; v.lat = lat; km -= d; v.etape++; }
+    else { v.lng += ((lng - v.lng) * km) / d; v.lat += ((lat - v.lat) * km) / d; km = 0; }
+  }
+  if (v.etape < pts.length) return false;
+  v.lng = cible.lng; v.lat = cible.lat;
+  effacerItineraire(v);
+  return true;
 }
 
 // ----------------------------------------------------------------- diffusion SSE
@@ -94,6 +235,7 @@ const snapshot = () => ({
   casernes: CASERNES,
   incidents: [...incidents.values()],
   vehicules: [...vehicules.values()].map(vueVehicule),
+  itineraires: [...itineraires.values()],
   journal: journal.slice(0, 100),
 });
 
@@ -109,7 +251,7 @@ function creerIncident({ type, gravite, lng, lat, description = "", source }) {
     type, gravite, intensite: gravite * 20, lng, lat,
     description: String(description || "").slice(0, 500),
     source, heure: iso(maintenant()), statut: "nouveau",
-    proposition: null, vehiculeId: null, refus: [],
+    proposition: null, candidats: [], vehiculeId: null, refus: [],
     arriveeA: null, eteintA: null, closA: null,
   };
   incidents.set(i.id, i);
@@ -119,22 +261,69 @@ function creerIncident({ type, gravite, lng, lat, description = "", source }) {
   return i;
 }
 
-/** 3. Pré-affectation : véhicule disponible, compatible, le plus proche, n'ayant pas refusé. */
-function meilleurVehicule(i) {
+// ----------------------------------------------------------------- 3. pré-affectation par temps de trajet
+const classements = new Map(); // incidentId -> { cle, durees: Map(vehiculeId -> { dureeS, distanceKm }) }
+const enClassement = new Set();
+
+/** Moyens disponibles, compatibles, n'ayant pas refusé : les plus proches à vol d'oiseau. */
+function candidatsDe(i) {
   const compatibles = TYPES[i.type].vehicules;
-  let meilleur = null;
-  for (const v of vehicules.values()) {
-    if (v.statut !== "disponible" || !compatibles.includes(v.type) || i.refus.includes(v.id)) continue;
-    const d = distanceKm(v, i);
-    if (!meilleur || d < meilleur.distanceKm) meilleur = { vehicule: v, distanceKm: d };
-  }
-  return meilleur;
+  return [...vehicules.values()]
+    .filter((v) => v.statut === "disponible" && compatibles.includes(v.type) && !i.refus.includes(v.id))
+    .map((v) => ({ v, d: distanceKm(v, i) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, MAX_CANDIDATS);
 }
 
+/**
+ * Propose le moyen le plus rapide. Le classement par temps de trajet est calculé une fois par ensemble
+ * de candidats (API Matrix) ; en attendant, ou sans token, on classe à vol d'oiseau.
+ */
 function proposer(i) {
-  const m = meilleurVehicule(i);
-  i.proposition = m ? { vehiculeId: m.vehicule.id, distanceKm: arrondi(m.distanceKm, 2) } : null;
-  i.statut = m ? "propose" : "en_attente_moyen";
+  const cands = candidatsDe(i);
+  const cle = cands.map((c) => c.v.id).sort().join(",");
+  const c = classements.get(i.id);
+  const connu = c && c.cle === cle;
+  i.candidats = cands
+    .map(({ v, d }) => ({ vehiculeId: v.id, distanceKm: arrondi(connu ? c.durees.get(v.id)?.distanceKm ?? d : d, 2),
+      dureeS: connu ? c.durees.get(v.id)?.dureeS ?? null : null }))
+    .sort((a, b) => (a.dureeS ?? Infinity) - (b.dureeS ?? Infinity) || a.distanceKm - b.distanceKm);
+  i.proposition = i.candidats[0] ? { ...i.candidats[0] } : null;
+  i.statut = i.proposition ? "propose" : "en_attente_moyen";
+  if (cands.length && !connu && !enClassement.has(i.id)) classer(i, cands.map((x) => x.v), cle);
+}
+
+async function classer(i, vs, cle) {
+  enClassement.add(i.id);
+  try {
+    classements.set(i.id, { cle, durees: await tempsDeTrajet(vs, i) });
+  } finally {
+    enClassement.delete(i.id);
+  }
+  if (incidents.has(i.id) && ["propose", "en_attente_moyen"].includes(i.statut)) {
+    const avant = i.proposition?.vehiculeId;
+    proposer(i);
+    if (i.proposition && i.proposition.vehiculeId !== avant)
+      log("info", `${i.id} : ${i.proposition.vehiculeId} est le plus rapide (${Math.round(i.proposition.dureeS / 60)} min)`, i.id);
+    majIncident(i);
+  }
+}
+
+/** Réaffectation automatique au moyen le plus rapide, une fois le classement à jour. */
+async function reaffecter(i) {
+  const cands = candidatsDe(i);
+  if (!cands.length) {
+    i.statut = "en_attente_moyen";
+    log("alerte", `Aucun moyen disponible pour ${i.id}`, i.id);
+    return majIncident(i);
+  }
+  const cle = cands.map((c) => c.v.id).sort().join(",");
+  if (classements.get(i.id)?.cle !== cle) classements.set(i.id, { cle, durees: await tempsDeTrajet(cands.map((c) => c.v), i) });
+  if (!incidents.has(i.id) || i.vehiculeId) return;
+  proposer(i);
+  const v = i.proposition && vehicules.get(i.proposition.vehiculeId);
+  if (v?.statut === "disponible") engager(i, v, "réaffectation automatique au plus rapide");
+  else majIncident(i);
 }
 
 /** 7. Validation QG (en 1 clic, ou avec un autre véhicule). */
@@ -149,8 +338,10 @@ function valider(i, vehiculeId) {
 
 /** 8-10. Véhicule « occupé » + ordre de mission radio. */
 function engager(i, v, motif) {
-  i.vehiculeId = v.id; i.proposition = null; i.statut = "engage";
+  i.vehiculeId = v.id; i.proposition = null; i.candidats = []; i.statut = "engage";
+  classements.delete(i.id);
   v.statut = "sollicite"; v.incidentId = i.id;
+  effacerItineraire(v); // il pouvait être sur le retour en caserne
   v.reponseAvant = iso(maintenant() + DELAI_REFUS_S * 1000);
   log("info", `Ordre de mission ${v.id} → ${i.id} (${motif})`, i.id);
   majIncident(i); majVehicule(v);
@@ -168,19 +359,20 @@ function repondre(v, accepte, implicite = false) {
   v.reponseAvant = null;
   if (accepte) {
     v.statut = "en_route"; i.statut = "en_route";
+    planifier(v, i, "incident");
     log("info", `${v.id} accepte ${i.id}${implicite ? ` (sans réponse sous ${DELAI_REFUS_S} s)` : ""}`, i.id);
   } else {
     i.refus.push(v.id); i.vehiculeId = null; liberer(v);
+    i.statut = "en_attente_moyen";
     log("alerte", `${v.id} refuse ${i.id} — réaffectation`, i.id);
-    const m = meilleurVehicule(i);
-    if (m) engager(i, m.vehicule, "réaffectation automatique");
-    else { i.statut = "en_attente_moyen"; log("alerte", `Aucun moyen disponible pour ${i.id}`, i.id); }
+    reaffecter(i);
   }
   majIncident(i); majVehicule(v);
   return true;
 }
 
 function liberer(v) {
+  effacerItineraire(v);
   Object.assign(v, { statut: "disponible", incidentId: null, reponseAvant: null, finAvant: null });
 }
 
@@ -215,13 +407,13 @@ function tick() {
     if (v.statut === "sollicite") {
       if (t >= Date.parse(v.reponseAvant)) repondre(v, true, true);
     } else if (v.statut === "en_route" && i) {
-      // 14-16. positions GPS
-      if (avancer(v, i, pas)) {
+      // 14-16. positions GPS, le long de l'itinéraire routier
+      if (rouler(v, i, "incident", pas)) {
         // 19-21. arrivé sur place
         v.statut = "sur_place"; i.statut = "sur_place"; i.arriveeA = iso(t);
         log("info", `${v.id} arrivé sur place (${i.id})`, i.id);
         majIncident(i); majVehicule(v);
-      } else bouges.push(v);
+      } else if (v.etape !== null) bouges.push(v);
     } else if (v.statut === "sur_place" && i) {
       if (i.statut === "sur_place") {
         // 23-24. intensité en baisse
@@ -238,15 +430,21 @@ function tick() {
       }
     } else if (v.statut === "disponible") {
       const c = casernes.get(v.caserneId);
-      if (v.lng !== c.lng || v.lat !== c.lat) { avancer(v, c, pas); bouges.push(v); } // retour caserne
+      if (v.lng !== c.lng || v.lat !== c.lat) { // retour caserne
+        if (rouler(v, c, "caserne", pas)) majVehicule(v);
+        else if (v.etape !== null) bouges.push(v);
+      }
     }
   }
 
   for (const i of incidents.values()) {
     if (["propose", "en_attente_moyen", "engage", "en_route"].includes(i.statut) && Math.random() < 0.004)
       aggraver(i, "évolution simulée");
-    if (i.statut === "propose" && vehicules.get(i.proposition?.vehiculeId)?.statut !== "disponible") {
-      proposer(i); majIncident(i); // le véhicule proposé a été pris ailleurs
+    if (i.statut === "propose") {
+      // moyen proposé pris ailleurs, ou nouveaux moyens libérés : on reclasse
+      const avant = i.candidats.map((c) => `${c.vehiculeId}:${c.dureeS}`).join();
+      proposer(i);
+      if (i.candidats.map((c) => `${c.vehiculeId}:${c.dureeS}`).join() !== avant) majIncident(i);
     } else if (i.statut === "en_attente_moyen") {
       proposer(i);
       if (i.statut === "propose") {
@@ -255,6 +453,7 @@ function tick() {
       }
     } else if (i.statut === "clos" && t - Date.parse(i.closA) > 10 * 60000) {
       incidents.delete(i.id);
+      classements.delete(i.id);
       diffuser("incident_supprime", { id: i.id });
     }
   }
@@ -319,6 +518,7 @@ function trouver(id) {
 const routes = [
   ["GET", /^\/api\/health$/, null, () => ({ ok: true })],
   ["GET", /^\/api\/etat$/, "*", () => snapshot()],
+  ["GET", /^\/api\/trafic$/, "*", () => trafic.etat()],
 
   // --- QG / hotline
   ["POST", /^\/api\/incidents$/, ROLE_QG, ({ id, body }) => [201, creerIncident({ ...body, source: `manuel (${id.user})` })]],
@@ -359,7 +559,9 @@ const routes = [
   ["POST", /^\/api\/radio\/position$/, null, ({ body }) => {
     const v = vehicules.get(body.vehiculeId);
     if (!v) throw erreur(404, `véhicule ${body.vehiculeId} inconnu`);
-    v.lng = +body.lng; v.lat = +body.lat;
+    const pos = { lng: +body.lng, lat: +body.lat };
+    if (distanceKm(v, pos) > 0.005) v.cap = cap(v, pos);
+    v.lng = pos.lng; v.lat = pos.lat;
     diffuser("vehicules", [vueVehicule(v)]);
     return vueVehicule(v);
   }],
@@ -425,6 +627,7 @@ http
   });
 
 setInterval(tick, TICK_MS);
+trafic.demarrer();
 if (INCIDENT_TOUTES_S > 0) {
   setTimeout(incidentAleatoire, 2000);
   setTimeout(incidentAleatoire, 5000);

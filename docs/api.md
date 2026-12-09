@@ -30,7 +30,10 @@ Pour le flux SSE, le jeton passe dans `?access_token=<jwt>`, car `EventSource` n
   "lng": 4.8195, "lat": 45.7415, "description": "", "source": "simulation | manuel (user)",
   "heure": "ISO-8601",
   "statut": "nouveau | propose | en_attente_moyen | engage | en_route | sur_place | eteint | clos",
-  "proposition": { "vehiculeId": "VSAV-CONF", "distanceKm": 0.16 } | null,
+  "proposition": { "vehiculeId": "VSAV-CONF", "distanceKm": 0.16, "dureeS": 95 | null } | null,
+  // Moyens compatibles et disponibles, du plus rapide au plus lent (temps de trajet routier avec trafic).
+  // dureeS est null tant que le calcul n'a pas abouti : le classement est alors à vol d'oiseau.
+  "candidats": [{ "vehiculeId": "VSAV-CONF", "distanceKm": 0.4, "dureeS": 95 | null }],
   "vehiculeId": "VSAV-GERL" | null, "refus": ["VSAV-CONF"],
   "arriveeA": "ISO|null", "eteintA": "ISO|null", "closA": "ISO|null" }
 
@@ -39,18 +42,34 @@ Pour le flux SSE, le jeton passe dans `?access_token=<jwt>`, car `EventSource` n
   "statut": "disponible | sollicite | en_route | sur_place", "incidentId": "INC-0007" | null,
   "reponseAvant": "ISO|null",   // échéance des 10 s pour accepter ou refuser
   "finAvant": "ISO|null",       // clôture automatique après extinction
-  "pilote": true }              // équipé d'une tablette terrain
+  "pilote": true,               // équipé d'une tablette terrain
+  "cap": 135,                   // direction en degrés (0 = nord, sens horaire), pour orienter l'icône
+  "etape": 12 | null }          // index du prochain point de son itinéraire (null sans itinéraire)
+
+// Itinéraire (trajet par la route, calculé par Décision au départ du véhicule)
+{ "vehiculeId": "VSAV-CONF", "vers": "incident | caserne",
+  "coordinates": [[4.818, 45.7405], [4.8191, 45.7412]] | null,   // null : itinéraire terminé ou annulé
+  "distanceKm": 3.4, "dureeS": 420,          // durée avec trafic, pénalités des bouchons comprises
+  "bouchonsM": 350,                           // longueur de l'itinéraire en trafic dense, saturé ou bloqué
+  // Guidage : point = index dans coordinates où a lieu la manœuvre
+  "manoeuvres": [{ "point": 14, "type": "turn | depart | arrive | roundabout | …", "modifier": "left | right | …",
+                   "instruction": "Tournez à droite sur Rue Garibaldi", "rue": "Rue Garibaldi" }] }
+
+// Tronçon de trafic (GET /api/trafic, GeoJSON) : source Métropole de Lyon (pvo_patrimoine_voirie.pvotrafic)
+{ "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[4.83, 45.75], [4.84, 45.75]] },
+  "properties": { "niveau": "fluide | dense | sature | bloque | inconnu", "vitesse": 23, "libelle": "…" } }
 ```
 
 ## Flux temps réel — `GET /api/events` (SSE, tout rôle)
 
 | Événement | Données | Quand |
 |---|---|---|
-| `snapshot` | `{ types, casernes, incidents[], vehicules[], journal[] }` | à la connexion |
+| `snapshot` | `{ types, casernes, incidents[], vehicules[], itineraires[], journal[] }` | à la connexion |
 | `incident` | Incident | création ou changement (4, 16, 21, 24, 28) |
 | `incident_supprime` | `{ id }` | purge d'un incident clos |
 | `vehicule` | Véhicule | changement de statut |
 | `vehicules` | Véhicule[] | lot de positions GPS (16) |
+| `itineraire` | Itinéraire | départ vers un incident ou retour en caserne ; `coordinates: null` à l'arrivée |
 | `journal` | `{ id, heure, niveau: info\|alerte\|terrain, texte, incidentId }` | événement à afficher, message terrain |
 
 ## Routes QG / hotline — rôle `operateur_qg`
@@ -68,6 +87,12 @@ Pour le flux SSE, le jeton passe dans `?access_token=<jwt>`, car `EventSource` n
 | POST | `/api/terrain/reponse` | `{ accepte: bool }` | Acceptation ou refus sous 10 s (11-13). Un refus déclenche une réaffectation automatique |
 | POST | `/api/terrain/fin` | – | Fin d'intervention (25-27) |
 | POST | `/api/terrain/messages` | `{ texte }` | Remontée d'informations, envoyée au journal du QG |
+
+## Route commune — tout utilisateur connecté
+
+| Méthode | Route | Effet |
+|---|---|---|
+| GET | `/api/trafic` | État du trafic : `{ type: "FeatureCollection", source: "grandlyon" \| "indisponible", miseAJour: ISO\|null, features: Tronçon[] }`. Rafraîchi chaque minute côté serveur ; les identifiants data.grandlyon.com restent côté serveur |
 
 ## Routes machine — conteneurs Simulation et Relais micro:bit (réseau interne)
 

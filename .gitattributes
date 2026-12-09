@@ -3,3 +3,5 @@
 *.conf text eol=lf
 Dockerfile text eol=lf
 *.template text eol=lf
+*.glb  binary
+*.ftl  text eol=lf

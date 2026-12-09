@@ -1,7 +1,43 @@
 // Interface Terrain (tablette embarquée) : ordre de mission, acceptation / refus
 // sous 10 s, suivi du trajet, fin d'intervention, remontée d'informations au QG.
-import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "../commun/js/carte.js";
-import { esc, heure, distanceKm, toast, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
+import { creerCarte, featIncident, featVehicule, featCaserne, featTrajet } from "../commun/js/carte.js";
+import { esc, heure, distanceKm, resteKm, toast, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
+
+// Flèches de guidage : angle de la flèche selon le « modifier » de la manœuvre (0 = tout droit).
+const ANGLES = { "sharp left": -135, left: -90, "slight left": -45, straight: 0, "slight right": 45, right: 90, "sharp right": 135, uturn: -180 };
+const FLECHE = '<path d="M12 21V8M6.5 13 12 7.5l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+const DRAPEAU = '<path d="M6 21V4m0 0h11l-2.5 4L17 12H6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+const RONDPOINT = '<circle cx="12" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9.5V3M8.5 6 12 2.5 15.5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+function icone(m) {
+  if (!m || m.type === "arrive") return `<svg viewBox="0 0 24 24">${DRAPEAU}</svg>`;
+  if (m.type === "roundabout" || m.type === "rotary" || m.type === "roundabout turn")
+    return `<svg viewBox="0 0 24 24" style="transform:rotate(${ANGLES[m.modifier] ?? 0}deg)">${RONDPOINT}</svg>`;
+  return `<svg viewBox="0 0 24 24" style="transform:rotate(${ANGLES[m.modifier] ?? 0}deg)">${FLECHE}</svg>`;
+}
+
+const metres = (a, b) => {
+  const kx = 111320 * Math.cos((a[1] * Math.PI) / 180);
+  return Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 110540);
+};
+const distanceTexte = (m) => (m >= 950 ? `${(m / 1000).toFixed(m >= 9950 ? 0 : 1).replace(".", ",")} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
+
+/** Prochaine manœuvre et distances restantes, depuis la position du véhicule sur son itinéraire. */
+function guidage(v, it) {
+  const c = it?.coordinates;
+  if (!c || c.length < 2) return null;
+  const etape = Math.min(Math.max(v.etape ?? 1, 1), c.length - 1);
+  // distance cumulée depuis le véhicule jusqu'à chaque point restant
+  const jusqua = new Array(c.length).fill(0);
+  jusqua[etape] = metres([v.lng, v.lat], c[etape]);
+  for (let k = etape + 1; k < c.length; k++) jusqua[k] = jusqua[k - 1] + metres(c[k - 1], c[k]);
+  const reste = jusqua[c.length - 1];
+  const suivante = (it.manoeuvres || []).find((m) => m.type !== "depart" && m.point >= etape && !(m.point === etape && jusqua[etape] < 12 && m.type !== "arrive"))
+    || { type: "arrive", instruction: "Arrivée", point: c.length - 1 };
+  const total = (it.distanceKm || 0) * 1000;
+  const dureeS = total > 0 && it.dureeS ? it.dureeS * Math.min(1, reste / total) : null;
+  return { m: suivante, avant: jusqua[Math.min(suivante.point, c.length - 1)], reste, dureeS };
+}
 
 const MESSAGES_RAPIDES = ["Besoin de renfort", "Victime prise en charge", "Situation maîtrisée", "Accès difficile"];
 
@@ -11,11 +47,11 @@ export async function demarrerTerrain(vue, { api, store }) {
   try {
     moi = await api.get("/terrain/moi");
   } catch (e) {
-    vue.innerHTML = `<div class="ecran"><h1>Service indisponible</h1><p class="sous">${esc(e.message)}</p></div>`;
+    vue.innerHTML = `<div class="ecran verre epais"><h1>Service indisponible</h1><p class="sous">${esc(e.message)}</p></div>`;
     return;
   }
   if (!moi.vehiculeId) {
-    vue.innerHTML = `<div class="ecran"><h1>Aucun véhicule associé</h1>
+    vue.innerHTML = `<div class="ecran verre epais"><h1>Aucun véhicule associé</h1>
       <p class="sous">Le compte <strong>${esc(moi.utilisateur)}</strong> n'est rattaché à aucun véhicule. Contactez le QG.</p></div>`;
     return;
   }
@@ -24,13 +60,14 @@ export async function demarrerTerrain(vue, { api, store }) {
     <div class="terrain">
       <section class="zone-carte">
         <div id="carte" class="carte"></div>
-        <button id="recentrer" class="btn flottant">⌖ Recentrer</button>
+        <div id="guidage" class="guidage" hidden></div>
+        <button id="recentrer" class="btn flottant recentrer" hidden>⌖ Recentrer</button>
       </section>
-      <aside class="panneau-terrain">
+      <aside class="panneau-terrain verre massif">
         <div id="bloc-vehicule" class="bloc-vehicule"></div>
         <div id="bloc-mission"></div>
         <div class="bloc-messages">
-          <h3>Remontée d'informations au QG</h3>
+          <h3>Remontée au QG</h3>
           <div class="rapides">${MESSAGES_RAPIDES.map((t) => `<button class="btn" data-rapide="${esc(t)}">${esc(t)}</button>`).join("")}</div>
           <form id="form-msg"><input name="texte" maxlength="300" placeholder="Message libre…" autocomplete="off" />
             <button class="btn btn-primaire">Envoyer</button></form>
@@ -40,7 +77,22 @@ export async function demarrerTerrain(vue, { api, store }) {
 
   const blocVehicule = vue.querySelector("#bloc-vehicule");
   const blocMission = vue.querySelector("#bloc-mission");
-  const carte = creerCarte(vue.querySelector("#carte"));
+  const panneau = vue.querySelector(".panneau-terrain");
+  const blocGuidage = vue.querySelector("#guidage");
+  const boutonRecentrer = vue.querySelector("#recentrer");
+  let suiviActif = true;
+  const carte = creerCarte(vue.querySelector("#carte"), {
+    // en suivi GPS, le camion est placé dans le tiers bas de la zone visible pour voir la route devant lui
+    marges: () => {
+      const m = innerWidth > 900
+        ? { top: 66, left: 10, right: panneau.offsetWidth + 62, bottom: 10 }
+        : { top: 66, left: 0, right: 50, bottom: panneau.offsetHeight + 16 };
+      if (suiviActif) m.top += Math.round((innerHeight - m.top - m.bottom) * 0.38);
+      return m;
+    },
+    itineraires: () => etat.itineraires,
+    trafic: () => api.get("/trafic"),
+  });
   let carteOk = false;
   let signature = "";
   let dernierStatut = null;
@@ -52,13 +104,47 @@ export async function demarrerTerrain(vue, { api, store }) {
     return { v, i };
   };
 
+  // Suivi GPS permanent : la carte reste centrée sur le camion et tourne avec lui.
+  // Un glisser ou une rotation de la carte le suspend ; « Recentrer » le reprend.
   function cadrer() {
-    const { v, i } = maMission();
+    const { v } = maMission();
     if (!v || !carteOk) return;
-    if (i && v.statut !== "sur_place") {
-      const b = new mapboxgl.LngLatBounds([v.lng, v.lat], [v.lng, v.lat]).extend([i.lng, i.lat]);
-      carte.map.fitBounds(b, { padding: 90, maxZoom: 15, duration: 800 });
-    } else carte.map.easeTo({ center: [v.lng, v.lat], zoom: 14.5, duration: 800 });
+    carte.suivre(v.id, (actif) => {
+      if (actif === suiviActif) return;
+      suiviActif = actif;
+      boutonRecentrer.hidden = actif;
+      carte.appliquerMarges();
+    }, v);
+  }
+
+  let dernierGuidage = "";
+  function rendreGuidage(v, i) {
+    const g = v.statut === "en_route" || (v.statut === "disponible" && v.etape != null) ? guidage(v, etat.itineraires.get(v.id)) : null;
+    if (!g) {
+      blocGuidage.hidden = true;
+      dernierGuidage = "";
+      return;
+    }
+    const arrivee = g.dureeS != null ? new Date(Date.now() + g.dureeS * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
+    const it = etat.itineraires.get(v.id);
+    const vers = v.statut === "en_route" ? esc(etat.types[i?.type]?.libelle || "Intervention") : "Retour caserne";
+    const html = `<div class="guidage-haut" data-type="${esc(g.m.type)}">
+        <span class="guidage-icone">${icone(g.m)}</span>
+        <div class="guidage-texte"><strong>${distanceTexte(g.avant)}</strong>
+          <span>${esc(g.m.type === "arrive" ? "Arrivée à destination" : g.m.rue || g.m.instruction || "Continuez")}</span></div>
+      </div>
+      <div class="guidage-bas">
+        <span><strong>${arrivee}</strong> arrivée</span>
+        <span><strong>${g.dureeS != null ? Math.max(1, Math.round(g.dureeS / 60)) : "—"}</strong> min</span>
+        <span><strong>${(g.reste / 1000).toFixed(1).replace(".", ",")}</strong> km</span>
+        ${it?.bouchonsM > 50 ? `<span class="bouchon" title="Ralentissements sur le trajet">${distanceTexte(it.bouchonsM)} ralentis</span>` : ""}
+        <span class="vers">${vers}</span>
+      </div>`;
+    if (html !== dernierGuidage) {
+      dernierGuidage = html;
+      blocGuidage.innerHTML = html;
+    }
+    blocGuidage.hidden = false;
   }
 
   function details(i) {
@@ -84,7 +170,8 @@ export async function demarrerTerrain(vue, { api, store }) {
         <p class="compte">Sans réponse dans <strong data-compte="${v.reponseAvant}">10</strong> s, la mission est acceptée.</p></div>`;
     if (v.statut === "en_route")
       return `<div class="mission"><h2>En route</h2>${details(i)}
-        <p class="distance">${distanceKm(v, i).toFixed(1)} km restants</p></div>`;
+        <p class="distance">${resteKm(v, etat.itineraires.get(v.id), i).toFixed(1)} km restants</p>
+        ${etat.itineraires.get(v.id) ? "" : `<p class="note">Calcul de l'itinéraire…</p>`}</div>`;
     // sur place
     if (i.statut === "eteint")
       return `<div class="mission"><h2>Incident éteint</h2>${details(i)}
@@ -100,8 +187,8 @@ export async function demarrerTerrain(vue, { api, store }) {
     const { v, i } = maMission();
     if (!v) return;
 
-    blocVehicule.innerHTML = `<div><strong>${v.id}</strong><small>${v.type} · ${esc(etat.casernes.find((c) => c.id === v.caserneId)?.nom || "")}</small></div>
-      <span class="statut-veh" style="background:${COUL_VEHICULE[v.statut]}">${LIB_VEHICULE[v.statut]}</span>`;
+    blocVehicule.innerHTML = `<div><small>${v.type} · ${esc(etat.casernes.find((c) => c.id === v.caserneId)?.nom || "")}</small><strong>${v.id}</strong></div>
+      <span class="statut-veh" style="--c:${COUL_VEHICULE[v.statut]}">${LIB_VEHICULE[v.statut]}</span>`;
 
     if (v.statut !== dernierStatut || v.incidentId !== dernierIncident) {
       if (v.statut === "sollicite") {
@@ -110,11 +197,13 @@ export async function demarrerTerrain(vue, { api, store }) {
       }
       dernierStatut = v.statut;
       dernierIncident = v.incidentId;
-      cadrer();
+      if (!suiviActif) cadrer();
     }
+    rendreGuidage(v, i);
 
     const sig = [v.statut, i?.id, i?.statut, i?.gravite, Math.round(i?.intensite || 0),
-      v.statut === "en_route" || v.statut === "sollicite" ? distanceKm(v, i).toFixed(1) : "", v.lng, v.lat].join("|");
+      v.statut === "en_route" ? resteKm(v, etat.itineraires.get(v.id), i).toFixed(1) : "",
+      v.statut === "sollicite" ? distanceKm(v, i).toFixed(1) : "", !!etat.itineraires.get(v.id)].join("|");
     if (sig !== signature) {
       signature = sig;
       blocMission.innerHTML = htmlMission(v, i);
@@ -125,7 +214,7 @@ export async function demarrerTerrain(vue, { api, store }) {
       carte.maj("casernes", etat.casernes.map(featCaserne));
       carte.maj("vehicules", [featVehicule(v, true)]);
       carte.maj("incidents", i && i.statut !== "clos" ? [featIncident(i)] : []);
-      carte.maj("missions", i && v.statut !== "sur_place" ? [seg(v, i, { couleur: COUL_VEHICULE[v.statut] })] : []);
+      carte.maj("missions", v.statut !== "sur_place" ? [featTrajet(v, etat.itineraires.get(v.id), i, { couleur: COUL_VEHICULE[v.statut] })] : []);
     }
   }
 
@@ -176,7 +265,7 @@ export async function demarrerTerrain(vue, { api, store }) {
     const champ = e.target.texte;
     if (champ.value.trim() && (await envoyer(champ.value.trim()))) champ.value = "";
   };
-  vue.querySelector("#recentrer").onclick = cadrer;
+  boutonRecentrer.onclick = cadrer;
 
   carte.pret.then(() => {
     carteOk = true;

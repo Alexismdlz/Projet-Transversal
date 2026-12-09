@@ -17,6 +17,11 @@ services:
       FACTEUR_SIM: ${SIM_FACTEUR:-4}
       DELAI_REFUS_S: "10"
       AUTH_REQUISE: "true"
+      # Itinéraires routiers (API Directions de Mapbox). Vide : trajets en ligne droite.
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
+      # État du trafic de la Métropole de Lyon (compte gratuit data.grandlyon.com). Vide : trafic Mapbox seul.
+      GRANDLYON_USER: ${GRANDLYON_USER:-}
+      GRANDLYON_PASSWORD: ${GRANDLYON_PASSWORD:-}
     ports:
       # Exposé uniquement pour déboguer (curl). La web app passe par /api via nginx.
       - "${DECISION_MOCK_PORT:-8090}:8080"

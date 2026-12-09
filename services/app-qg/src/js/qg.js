@@ -1,7 +1,7 @@
 // Interface QG / hotline : supervision cartographique, ajout manuel d'incidents,
 // validation des pré-affectations, suivi des moyens, journal + messages terrain.
-import { creerCarte, featIncident, featVehicule, featCaserne, seg } from "../commun/js/carte.js";
-import { esc, heure, distanceKm, toast, LIB_INCIDENT, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
+import { creerCarte, featIncident, featVehicule, featCaserne, featTrajet } from "../commun/js/carte.js";
+import { esc, heure, distanceKm, resteKm, toast, LIB_INCIDENT, LIB_VEHICULE, COUL_GRAVITE, COUL_VEHICULE } from "../commun/js/ui.js";
 
 const A_TRAITER = ["propose", "en_attente_moyen", "nouveau"];
 const EN_COURS = ["engage", "en_route", "sur_place", "eteint"];
@@ -10,30 +10,40 @@ export function demarrerQG(vue, { api, store }) {
   const { etat } = store;
   vue.innerHTML = `
     <div class="qg">
-      <aside class="panneau">
-        <nav class="onglets">
-          <button data-onglet="traiter" class="actif">À traiter <span class="compteur" id="n-traiter">0</span></button>
-          <button data-onglet="cours">En cours <span class="compteur neutre" id="n-cours">0</span></button>
-          <button data-onglet="moyens">Moyens</button>
-          <button data-onglet="journal">Journal <span class="compteur" id="n-msg" hidden>0</span></button>
+      <section class="zone-carte">
+        <div id="carte" class="carte"></div>
+        <button id="btn-ajout" class="btn btn-primaire flottant ajout">＋ Déclarer un incident</button>
+        <div id="bandeau" class="bandeau verre" hidden>Cliquez sur la carte pour placer l'incident <button class="lien" id="btn-annuler">Annuler (Échap)</button></div>
+        <div class="legende verre">
+          <div><strong>Gravité</strong>${[1, 2, 3, 4, 5].map((g) => `<span><i style="background:${COUL_GRAVITE[g]};"></i>${g}</span>`).join("")}</div>
+          <div><strong>Moyens</strong>${Object.entries(LIB_VEHICULE).map(([k, l]) => `<span><i class="rond" style="background:${COUL_VEHICULE[k]};"></i>${l}</span>`).join("")}</div>
+        </div>
+      </section>
+      <aside class="panneau verre massif">
+        <nav class="onglets" role="tablist">
+          <span class="curseur" aria-hidden="true"></span>
+          <button data-onglet="traiter" class="actif" role="tab">À traiter <span class="compteur" id="n-traiter">0</span></button>
+          <button data-onglet="cours" role="tab">En cours <span class="compteur neutre" id="n-cours">0</span></button>
+          <button data-onglet="moyens" role="tab">Moyens</button>
+          <button data-onglet="journal" role="tab">Journal <span class="compteur" id="n-msg" hidden>0</span></button>
         </nav>
         <div class="liste" id="liste"></div>
       </aside>
-      <section class="zone-carte">
-        <div id="carte" class="carte"></div>
-        <button id="btn-ajout" class="btn btn-primaire flottant">＋ Déclarer un incident</button>
-        <div id="bandeau" class="bandeau" hidden>Cliquez sur la carte pour placer l'incident — <button class="lien" id="btn-annuler">Annuler (Échap)</button></div>
-        <div class="legende">
-          <div><strong>Gravité</strong>${[1, 2, 3, 4, 5].map((g) => `<span><i style="background:${COUL_GRAVITE[g]}"></i>${g}</span>`).join("")}</div>
-          <div><strong>Moyens</strong>${Object.entries(LIB_VEHICULE).map(([k, l]) => `<span><i class="rond" style="background:${COUL_VEHICULE[k]}"></i>${l}</span>`).join("")}</div>
-        </div>
-      </section>
     </div>`;
 
   const liste = vue.querySelector("#liste");
-  const carte = creerCarte(vue.querySelector("#carte"));
+  const panneau = vue.querySelector(".panneau");
+  // Zone de carte masquée par la barre et le panneau : la caméra centre dans l'espace restant.
+  const carte = creerCarte(vue.querySelector("#carte"), {
+    marges: () => (innerWidth > 900
+      ? { top: 66, left: panneau.offsetWidth + 20, right: 52, bottom: 10 }
+      : { top: 66, left: 0, right: 50, bottom: panneau.offsetHeight + 16 }),
+    itineraires: () => etat.itineraires,
+    trafic: () => api.get("/trafic"),
+  });
   let onglet = "traiter";
   let signature = "";
+  let dernierHtml = "";
   let dernierVu = 0; // dernier id de journal lu
   let placement = false;
   let popup = null;
@@ -46,13 +56,19 @@ export function demarrerQG(vue, { api, store }) {
   const parStatut = (statuts) =>
     [...etat.incidents.values()].filter((i) => statuts.includes(i.statut)).sort((a, b) => b.gravite - a.gravite || a.heure.localeCompare(b.heure));
 
+  /** Moyens possibles : d'abord le classement par temps de trajet de Décision, puis les autres à vol d'oiseau. */
   function candidats(i) {
     const compatibles = etat.types[i.type]?.vehicules || [];
+    const serveur = new Map((i.candidats || []).map((c, rang) => [c.vehiculeId, { ...c, rang }]));
     return [...etat.vehicules.values()]
       .filter((v) => v.statut === "disponible" && compatibles.includes(v.type) && !i.refus.includes(v.id))
-      .map((v) => ({ v, d: distanceKm(v, i) }))
-      .sort((a, b) => a.d - b.d);
+      .map((v) => {
+        const c = serveur.get(v.id);
+        return { v, d: c?.distanceKm ?? distanceKm(v, i), s: c?.dureeS ?? null, rang: c ? c.rang : Infinity };
+      })
+      .sort((a, b) => a.rang - b.rang || a.d - b.d);
   }
+  const duree = (s) => (s == null ? "" : ` · ${Math.max(1, Math.round(s / 60))} min`);
 
   function entete(i) {
     return `
@@ -68,7 +84,7 @@ export function demarrerQG(vue, { api, store }) {
     const cands = candidats(i);
     const sel = cands.some((c) => c.v.id === choix[i.id]) ? choix[i.id] : i.proposition?.vehiculeId;
     const options = cands
-      .map(({ v, d }) => `<option value="${v.id}" ${v.id === sel ? "selected" : ""}>${v.id} · ${d.toFixed(1)} km${v.id === i.proposition?.vehiculeId ? " ★ proposé" : ""}</option>`)
+      .map(({ v, d, s }) => `<option value="${v.id}" ${v.id === sel ? "selected" : ""}>${v.id}${duree(s)} · ${d.toFixed(1)} km${v.id === i.proposition?.vehiculeId ? " ★ plus rapide" : ""}</option>`)
       .join("");
     const refus = i.refus.length ? `<p class="note">Refus : ${i.refus.join(", ")}</p>` : "";
     return `<article class="fiche" data-incident="${i.id}">
@@ -84,7 +100,7 @@ export function demarrerQG(vue, { api, store }) {
     const v = etat.vehicules.get(i.vehiculeId);
     const info = v
       ? `<div class="moyen"><i class="rond" style="background:${COUL_VEHICULE[v.statut]}"></i><strong>${v.id}</strong>
-           <span>${LIB_VEHICULE[v.statut]}</span>${v.statut === "en_route" ? `<span>${distanceKm(v, i).toFixed(1)} km</span>` : ""}</div>`
+           <span>${LIB_VEHICULE[v.statut]}</span>${v.statut === "en_route" ? `<span>${resteKm(v, etat.itineraires.get(v.id), i).toFixed(1)} km</span>` : ""}</div>`
       : "";
     return `<article class="fiche" data-incident="${i.id}">${entete(i)}${info}</article>`;
   }
@@ -130,7 +146,7 @@ export function demarrerQG(vue, { api, store }) {
     // que si son contenu change vraiment (pas à chaque mouvement de véhicule).
     let html;
     if (onglet === "traiter") {
-      const sig = traiter.map((i) => [i.id, i.statut, i.gravite, i.proposition?.vehiculeId, i.refus, candidats(i).map((c) => c.v.id).sort()].join(":")).join("|");
+      const sig = traiter.map((i) => [i.id, i.statut, i.gravite, i.proposition?.vehiculeId, i.refus, candidats(i).map((c) => `${c.v.id}${c.s ?? ""}`)].join(":")).join("|");
       if (sig === signature) return rendreCarte();
       signature = sig;
       html = traiter.length ? traiter.map(ficheTraiter).join("") : `<p class="vide">Aucun incident en attente de validation.</p>`;
@@ -139,9 +155,12 @@ export function demarrerQG(vue, { api, store }) {
     } else if (onglet === "moyens") html = vueMoyens();
     else html = vueJournal();
 
-    const defil = liste.scrollTop;
-    liste.innerHTML = html;
-    liste.scrollTop = defil;
+    if (html !== dernierHtml) {
+      dernierHtml = html;
+      const defil = liste.scrollTop;
+      liste.innerHTML = html;
+      liste.scrollTop = defil;
+    }
     rendreCarte();
   }
 
@@ -150,9 +169,10 @@ export function demarrerQG(vue, { api, store }) {
     const actifs = [...etat.incidents.values()].filter((i) => i.statut !== "clos");
     carte.maj("incidents", actifs.map(featIncident));
     carte.maj("vehicules", [...etat.vehicules.values()].map((v) => featVehicule(v)));
+    // itinéraires routiers (vers l'incident ou retour en caserne)
     carte.maj("missions", [...etat.vehicules.values()]
-      .filter((v) => v.incidentId && etat.incidents.has(v.incidentId) && v.statut !== "sur_place")
-      .map((v) => seg(v, etat.incidents.get(v.incidentId), { couleur: COUL_VEHICULE[v.statut] })));
+      .filter((v) => v.statut !== "sur_place")
+      .map((v) => featTrajet(v, etat.itineraires.get(v.id), etat.incidents.get(v.incidentId), { couleur: COUL_VEHICULE[v.statut] })));
     carte.maj("casernes", etat.casernes.map(featCaserne));
   }
 
@@ -164,7 +184,7 @@ export function demarrerQG(vue, { api, store }) {
   const popupIncident = (i) =>
     ouvrirPopup([i.lng, i.lat], `<div class="pop fiche">${entete(i)}
       ${i.vehiculeId ? `<p>Moyen engagé : <strong>${i.vehiculeId}</strong></p>` : ""}
-      ${i.proposition ? `<p>Proposition : <strong>${i.proposition.vehiculeId}</strong> (${i.proposition.distanceKm} km)</p>` : ""}</div>`);
+      ${i.proposition ? `<p>Proposition : <strong>${i.proposition.vehiculeId}</strong> (${i.proposition.distanceKm} km${duree(i.proposition.dureeS)})</p>` : ""}</div>`);
   const popupVehicule = (v) =>
     ouvrirPopup([v.lng, v.lat], `<div class="pop"><strong>${v.id}</strong> — ${v.type}<br>${esc(caserne(v.caserneId))}<br>
       <span class="statut">${LIB_VEHICULE[v.statut]}</span>${v.incidentId ? ` → ${v.incidentId}` : ""}</div>`);
@@ -192,7 +212,18 @@ export function demarrerQG(vue, { api, store }) {
     carte.map.getCanvas().style.cursor = actif ? "crosshair" : "";
   }
 
-  function formulaireAjout(lngLat) {
+  // Adresse trouvée par la recherche : proposer d'y déclarer un incident.
+  window.addEventListener("adresse", ({ detail: a }) => {
+    const div = document.createElement("div");
+    div.className = "pop-adresse";
+    div.innerHTML = `<strong>${esc(a.nom)}</strong><small>${esc(a.detail)}</small>
+      <button class="btn btn-primaire">＋ Déclarer un incident ici</button>`;
+    div.querySelector("button").onclick = () => formulaireAjout({ lng: a.lng, lat: a.lat }, `${a.nom}, ${a.detail}`);
+    popup?.remove();
+    popup = new mapboxgl.Popup({ offset: 40, maxWidth: "300px" }).setLngLat([a.lng, a.lat]).setDOMContent(div).addTo(carte.map);
+  });
+
+  function formulaireAjout(lngLat, adresse = "") {
     modePlacement(false);
     const types = Object.entries(etat.types).map(([k, t]) => `<option value="${k}">${esc(t.libelle)}</option>`).join("");
     const form = document.createElement("form");
@@ -201,7 +232,7 @@ export function demarrerQG(vue, { api, store }) {
       <h3>Nouvel incident</h3>
       <label>Type<select name="type">${types}</select></label>
       <label>Gravité<select name="gravite">${[1, 2, 3, 4, 5].map((g) => `<option ${g === 3 ? "selected" : ""}>${g}</option>`).join("")}</select></label>
-      <label>Description<textarea name="description" rows="2" maxlength="500" placeholder="Adresse, appelant, détails…"></textarea></label>
+      <label>Description<textarea name="description" rows="2" maxlength="500" placeholder="Adresse, appelant, détails…">${esc(adresse)}</textarea></label>
       <p class="note">${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}</p>
       <div class="actions"><button type="button" class="btn" data-annuler>Annuler</button><button class="btn btn-primaire">Déclarer</button></div>`;
     popup?.remove();
@@ -217,6 +248,7 @@ export function demarrerQG(vue, { api, store }) {
           lng: lngLat.lng, lat: lngLat.lat,
         });
         popup.remove();
+        carte.retirerRepere();
         toast(`${i.id} déclaré — ${i.proposition ? `proposition : ${i.proposition.vehiculeId}` : "aucun moyen disponible"}`, "ok");
       } catch (err) {
         toast(err.message, "erreur");
@@ -233,7 +265,11 @@ export function demarrerQG(vue, { api, store }) {
   vue.querySelectorAll("[data-onglet]").forEach((b) =>
     b.addEventListener("click", () => {
       onglet = b.dataset.onglet;
-      vue.querySelectorAll("[data-onglet]").forEach((x) => x.classList.toggle("actif", x === b));
+      vue.querySelectorAll("[data-onglet]").forEach((x) => {
+        x.classList.toggle("actif", x === b);
+        x.setAttribute("aria-selected", x === b);
+      });
+      placerCurseur();
       signature = "";
       liste.scrollTop = 0;
       rendre();
@@ -263,6 +299,15 @@ export function demarrerQG(vue, { api, store }) {
     const el = e.target.closest("[data-incident],[data-vehicule]");
     if (el) centrer(el.dataset.incident ? etat.incidents.get(el.dataset.incident) : etat.vehicules.get(el.dataset.vehicule));
   });
+
+  // Curseur du contrôle segmenté : glisse sous l'onglet actif.
+  const curseur = vue.querySelector(".curseur");
+  function placerCurseur() {
+    const actif = vue.querySelector("[data-onglet].actif");
+    curseur.style.width = `${actif.offsetWidth}px`;
+    curseur.style.transform = `translateX(${actif.offsetLeft - 2}px)`;
+  }
+  new ResizeObserver(placerCurseur).observe(vue.querySelector(".onglets"));
 
   store.abonner(rendre);
   rendre();

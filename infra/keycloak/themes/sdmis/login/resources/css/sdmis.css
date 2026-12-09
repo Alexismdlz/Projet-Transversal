@@ -1,0 +1,159 @@
+/* Thème de connexion Keycloak SDMIS : mêmes tokens que services/commun/web/css/base.css */
+
+:root {
+  color-scheme: light;
+  --rouge: #ff3b30;
+  --vert: #28a745;
+  --orange: #ff9500;
+  --bleu: #007aff;
+  --accent: var(--rouge);
+  --texte: rgba(0, 0, 0, 0.85);
+  --doux: rgba(0, 0, 0, 0.5);
+  --tres-doux: rgba(0, 0, 0, 0.28);
+  --separateur: rgba(0, 0, 0, 0.1);
+  --quadrillage: rgba(0, 0, 0, 0.04);
+  --fond: #ececec;
+  --remplissage-fort: rgba(0, 0, 0, 0.09);
+  --champ: rgba(255, 255, 255, 0.85);
+  --verre-teinte: rgba(246, 246, 246, 0.78);
+  --verre-bord: rgba(0, 0, 0, 0.12);
+  --ombre: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 12px 40px rgba(0, 0, 0, 0.14);
+  --ombre-legere: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --police: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, sans-serif;
+  --police-titre: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --rouge: #ff453a; --vert: #32d74b; --orange: #ff9f0a; --bleu: #0a84ff;
+    --texte: rgba(255, 255, 255, 0.88);
+    --doux: rgba(255, 255, 255, 0.55);
+    --tres-doux: rgba(255, 255, 255, 0.28);
+    --separateur: rgba(255, 255, 255, 0.1);
+    --quadrillage: rgba(255, 255, 255, 0.035);
+    --fond: #1e1e1e;
+    --remplissage-fort: rgba(255, 255, 255, 0.12);
+    --champ: rgba(255, 255, 255, 0.06);
+    --verre-teinte: rgba(40, 40, 40, 0.78);
+    --verre-bord: rgba(255, 255, 255, 0.12);
+    --ombre: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 12px 40px rgba(0, 0, 0, 0.45);
+    --ombre-legere: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font: 13px/1.4 var(--police); color: var(--texte); -webkit-font-smoothing: antialiased;
+  /* fond : quadrillage discret évoquant un plan, sous un léger dégradé */
+  background:
+    radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    linear-gradient(var(--quadrillage) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--quadrillage) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--fond);
+}
+a { color: var(--bleu); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--bleu) 50%, transparent); outline-offset: 1px; }
+
+.sdmis-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; gap: 18px; }
+
+/* marque */
+.sdmis-entete { text-align: center; }
+.sdmis-marque { display: flex; flex-direction: column; align-items: center; gap: 10px; font: 500 13px var(--police); color: var(--doux); }
+.sdmis-marque::before {
+  content: "SDMIS"; font: 700 16px/1 var(--police-titre); letter-spacing: 0.08em; color: #fff;
+  padding: 8px 12px; border-radius: 9px; background: var(--accent);
+}
+
+/* carte en verre dépoli */
+.sdmis-carte {
+  width: 100%; max-width: 380px; padding: 26px 26px 18px; border-radius: 14px;
+  background: var(--verre-teinte); border: 0.5px solid var(--verre-bord); box-shadow: var(--ombre);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+}
+.sdmis-carte-entete { position: relative; }
+#kc-page-title { margin: 0 0 18px; font: 600 18px/1.25 var(--police-titre); text-align: center; letter-spacing: -0.01em; }
+
+/* langue */
+.sdmis-langue { position: absolute; top: -14px; right: -12px; }
+#kc-current-locale-link {
+  font: 500 11px var(--police); color: var(--doux); background: none; border: 0; border-radius: 5px; padding: 3px 6px; cursor: pointer; text-transform: uppercase;
+}
+#kc-current-locale-link:hover { background: var(--remplissage-fort); color: var(--texte); }
+.sdmis-langue-liste {
+  display: none; position: absolute; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 4px; list-style: none; min-width: 120px;
+  background: var(--verre-teinte); border: 0.5px solid var(--verre-bord); border-radius: 8px; box-shadow: var(--ombre);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+#kc-current-locale-link[aria-expanded="true"] + .sdmis-langue-liste, .sdmis-langue:focus-within .sdmis-langue-liste { display: block; }
+.sdmis-langue-item { display: block; padding: 5px 8px; border-radius: 5px; color: var(--texte); }
+.sdmis-langue-item:hover { background: var(--bleu); color: #fff; text-decoration: none; }
+
+/* utilisateur déjà saisi (étapes suivantes) */
+#kc-username { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
+#kc-attempted-username { font-weight: 600; }
+#reset-login { font-size: 12px; }
+.sdmis-icone-recommencer::before { content: "↺"; font-style: normal; }
+.kc-tooltip-text { display: none; }
+
+/* formulaire */
+.sdmis-groupe { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.sdmis-etiquette { font-size: 12px; font-weight: 500; color: var(--doux); }
+.sdmis-champ {
+  width: 100%; height: 34px; padding: 0 11px; font: 13px var(--police); color: var(--texte);
+  background: var(--champ); border: 0.5px solid var(--separateur); border-radius: 7px; box-shadow: var(--ombre-legere); outline: none;
+}
+.sdmis-champ:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bleu) 45%, transparent); }
+.sdmis-champ[aria-invalid="true"] { border-color: var(--rouge); }
+.sdmis-champ-groupe { position: relative; display: flex; }
+.sdmis-champ-groupe .sdmis-champ { padding-right: 38px; }
+.sdmis-oeil {
+  position: absolute; right: 3px; top: 3px; width: 28px; height: 28px; border: 0; border-radius: 5px; background: none;
+  color: var(--doux); cursor: pointer; display: grid; place-items: center;
+}
+.sdmis-oeil:hover { background: var(--remplissage-fort); color: var(--texte); }
+.sdmis-icone-montrer, .sdmis-icone-cacher { width: 16px; height: 16px; background: currentColor; display: block;
+  -webkit-mask: var(--icone) center / contain no-repeat; mask: var(--icone) center / contain no-repeat; }
+.sdmis-icone-montrer { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+.sdmis-icone-cacher { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
+.sdmis-erreur-champ { color: var(--rouge); font-size: 12px; }
+
+.sdmis-options { flex-direction: row; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
+.sdmis-options:empty, .sdmis-options:not(:has(input, a)) { display: none; }
+.checkbox label { display: inline-flex; align-items: center; gap: 6px; color: var(--doux); }
+.checkbox input { accent-color: var(--bleu); }
+
+/* boutons */
+.sdmis-btn {
+  font: 500 13px var(--police); height: 30px; padding: 0 14px; border-radius: 7px; cursor: pointer;
+  border: 0.5px solid var(--separateur); background: var(--champ); color: var(--texte); box-shadow: var(--ombre-legere);
+}
+.sdmis-btn:hover { filter: brightness(0.97); }
+.sdmis-btn:active { filter: brightness(0.9); }
+.sdmis-btn:disabled { opacity: 0.5; cursor: default; }
+.sdmis-btn-primaire { background: var(--accent); color: #fff; border-color: transparent; }
+.sdmis-btn-bloc { width: 100%; }
+.sdmis-btn-grand { height: 36px; font-size: 14px; font-weight: 600; }
+#kc-form-buttons { margin: 18px 0 4px; }
+#kc-form-buttons:has(.sdmis-btn + .sdmis-btn), .sdmis-groupe:has(> .sdmis-btn + .sdmis-btn) { flex-direction: row; gap: 8px; }
+
+/* messages */
+.sdmis-alerte {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; margin-bottom: 16px; border-radius: 8px; font-size: 12px;
+  background: color-mix(in srgb, var(--teinte, var(--bleu)) 12%, transparent); color: var(--texte);
+}
+.sdmis-alerte.alert-error { --teinte: var(--rouge); }
+.sdmis-alerte.alert-warning { --teinte: var(--orange); }
+.sdmis-alerte.alert-success { --teinte: var(--vert); }
+.pf-c-alert__icon { display: flex; }
+.sdmis-pastille { width: 8px; height: 8px; border-radius: 50%; background: var(--teinte, var(--bleu)); display: block; }
+
+/* pages d'information, d'erreur, de déconnexion */
+#kc-content-wrapper > p, .instruction { color: var(--doux); text-align: center; }
+#kc-info { margin-top: 14px; padding-top: 12px; border-top: 0.5px solid var(--separateur); text-align: center; color: var(--doux); font-size: 12px; }
+#kc-logout-confirm, #kc-error-message { text-align: center; }
+#kc-error-message p { color: var(--doux); }
+#kc-try-another-way, #try-another-way { font-size: 12px; }
+
+.sdmis-pied { margin: 16px -26px -18px; padding: 10px 16px; border-top: 0.5px solid var(--separateur); text-align: center; color: var(--tres-doux); font-size: 11px; }

@@ -9,6 +9,8 @@
 - App Terrain : mission, accepter/refuser sous 10 s, distance, fin d'intervention, messages au QG
 - Mock Décision : tout le diagramme de séquence, vérifié de bout en bout par l'API
 - Contrat d'API pour l'équipe Java : [`docs/api.md`](../../docs/api.md)
+- Trajets par la route (Mapbox Directions) dans le mock, avec événement SSE `itineraire`
+- Carte 3D (Mapbox Standard), camions de pompier 3D, recherche d'adresse, thème Keycloak `sdmis`
 
 ## 🟡 À vérifier
 - Rendu des apps dans un **vrai navigateur** : seuls l'API et les connexions ont été testés automatiquement
@@ -21,5 +23,5 @@
 - **Relais micro:bit** (`services/relais-microbit`) → `POST /api/radio/position`
 - Sécuriser les routes machine (`/api/simulation/*`, `/api/radio/*`)
 - Vérification de la signature JWT côté Java
-- Trajets réels (Mapbox Directions) au lieu de lignes droites
 - Keycloak en mode production (Postgres, HTTPS) pour une démo hors poste local
+- [x] Trafic temps réel (Grand Lyon si compte, sinon Mapbox), itinéraires `driving-traffic`, attribution au plus rapide (Matrix), guidage GPS Terrain

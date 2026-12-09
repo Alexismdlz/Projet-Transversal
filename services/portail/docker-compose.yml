@@ -17,6 +17,7 @@ services:
       KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8081}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-sdmis}
       KEYCLOAK_CLIENT_ID: sdmis-portail
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}   # facultatif : fond de carte derrière le verre du portail
       PORTAIL_URL: ${PORTAIL_URL:-http://localhost:8080}
       QG_URL: ${QG_URL:-http://localhost:8083}
       TERRAIN_URL: ${TERRAIN_URL:-http://localhost:8082}

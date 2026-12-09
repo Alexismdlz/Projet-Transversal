@@ -3,13 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#eef1f6" />
+  <script>
+    // Thème appliqué avant le premier rendu (évite un flash clair / sombre).
+    document.documentElement.dataset.theme = localStorage.getItem("sdmis.theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair");
+  </script>
   <title>SDMIS — QG / Hotline</title>
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet" />
   <link href="/commun/css/base.css" rel="stylesheet" />
   <link href="/css/qg.css" rel="stylesheet" />
 </head>
 <body>
-  <div id="app"><div class="ecran"><p class="sous">Connexion…</p></div></div>
+  <div id="app"><div class="ecran-fond"></div><div class="ecran verre epais"><div class="logo grand">SDMIS</div><span class="chargement" aria-label="Connexion…"></span></div></div>
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
   <script src="/config.js"></script>
   <script type="module" src="/js/main.js"></script>

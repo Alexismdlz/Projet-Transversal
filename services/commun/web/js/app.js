@@ -7,7 +7,11 @@
 import { initAuth } from "./auth.js";
 import { creerApi } from "./api.js";
 import { creerEtat } from "./etat.js";
-import { esc } from "./ui.js";
+import { esc, initiales } from "./ui.js";
+import { basculerTheme } from "./theme.js";
+import { creerRecherche } from "./recherche.js";
+
+const ICONE_THEME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
 
 /**
  * @param role   rôle Keycloak exigé par cette app
@@ -18,7 +22,7 @@ export async function lancerApp({ role, titre, autre, demarrer }) {
   const cfg = window.MAP_CONFIG || {};
 
   const ecran = (t, texte, actions = []) => {
-    app.innerHTML = `<div class="ecran">
+    app.innerHTML = `<div class="ecran-fond"></div><div class="ecran verre epais">
         <div class="logo grand">SDMIS</div>
         <h1>${esc(t)}</h1><p class="sous">${texte}</p>
         <div class="actions">${actions.map((a, n) => `<button class="btn ${n ? "" : "btn-primaire"}" data-n="${n}">${esc(a.label)}</button>`).join("")}</div>
@@ -45,17 +49,21 @@ export async function lancerApp({ role, titre, autre, demarrer }) {
   const urlAutre = autre && auth.aRole(autre.role) ? cfg.apps?.[autre.app] : null;
   document.title = `SDMIS — ${titre}`;
   app.innerHTML = `
-    <header class="barre">
-      <div class="marque"><span class="logo">SDMIS</span><span class="titre">${esc(titre)}</span><span class="zone">Lyon</span></div>
+    <main id="vue" class="vue"></main>
+    <header class="barre verre">
+      <div class="marque"><span class="logo">SDMIS</span><span class="titre">${esc(titre)}</span><span class="zone">Métropole de Lyon</span></div>
+      <div class="recherche" id="recherche"></div>
       <div class="droite">
         <span id="flux" class="flux hors">Hors ligne</span>
-        ${urlAutre ? `<a class="btn btn-discret" href="${esc(urlAutre)}">↗ App ${esc(autre.nom)}</a>` : ""}
-        <span class="utilisateur" title="${esc(auth.utilisateur())}">${esc(auth.nom())}</span>
+        ${urlAutre ? `<a class="btn btn-discret" href="${esc(urlAutre)}">App ${esc(autre.nom)} ↗</a>` : ""}
+        <button class="btn btn-discret rond" id="theme" aria-label="Basculer clair / sombre" title="Clair / sombre">${ICONE_THEME}</button>
+        <span class="utilisateur" title="${esc(auth.utilisateur())}"><span class="avatar">${esc(initiales(auth.nom()))}</span><span>${esc(auth.nom())}</span></span>
         <button class="btn btn-discret" id="deco">Déconnexion</button>
       </div>
-    </header>
-    <main id="vue" class="vue"></main>`;
+    </header>`;
   app.querySelector("#deco").onclick = auth.deconnexion;
+  app.querySelector("#theme").onclick = basculerTheme;
+  creerRecherche(app.querySelector("#recherche"));
 
   const api = creerApi(auth);
   const store = creerEtat();

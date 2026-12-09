@@ -1,0 +1,29 @@
+/* Portail : fond de carte flouté, fenêtre de choix en verre dépoli */
+
+.scene { position: absolute; inset: 0; overflow: hidden; background: var(--fond); }
+.fond-carte {
+  position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover;
+  filter: blur(6px) saturate(120%); opacity: 0.9; animation: apparait 0.6s ease-out both;
+}
+
+.choix-app { max-width: 480px; text-align: left; padding: 28px; }
+.choix-app .logo, .choix-app h1, .choix-app > .sous { display: block; text-align: center; margin-left: auto; margin-right: auto; }
+.choix-app .logo { width: fit-content; }
+
+.tuiles { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; }
+.tuile {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-m);
+  background: var(--plaque); border: 0.5px solid var(--separateur); text-decoration: none; color: inherit;
+  transition: background-color 0.15s;
+}
+.tuile:hover { background: var(--selection); }
+.tuile .icone { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-size: 20px; background: var(--remplissage-fort); flex-shrink: 0; }
+.tuile strong { display: block; font: 600 13px var(--police-titre); }
+.tuile small { display: block; color: var(--doux); font-size: 12px; }
+.tuile .chevron { margin-left: auto; color: var(--tres-doux); font-size: 20px; }
+
+.pied {
+  display: flex; align-items: center; gap: 8px; margin-top: 18px; padding-top: 14px;
+  border-top: 0.5px solid var(--separateur); font-size: 12px; color: var(--doux);
+}
+.pied .btn { margin-left: auto; }

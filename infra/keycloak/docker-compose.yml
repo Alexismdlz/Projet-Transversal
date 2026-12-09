@@ -21,6 +21,8 @@ services:
       # Import du realm au premier démarrage (ignoré si le realm existe déjà)
       - keycloak_data:/opt/keycloak/data
       - ./realm:/opt/keycloak/data/import:ro
+      # Thème de connexion SDMIS (en mode dev, les modifications sont visibles sans redémarrer)
+      - ./themes/sdmis:/opt/keycloak/themes/sdmis:ro
     ports:
       - "${KEYCLOAK_PORT:-8081}:8080"
     healthcheck:

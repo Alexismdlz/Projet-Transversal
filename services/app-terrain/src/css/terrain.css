@@ -1,37 +1,91 @@
-/* App Terrain (tablette embarquée) — styles spécifiques (le socle est dans /commun/css/base.css) */
-/* ---------- Terrain ---------- */
-.terrain { display: flex; height: 100%; }
-.panneau-terrain {
-  width: 420px; flex-shrink: 0; overflow-y: auto; background: var(--fond); border-left: 1px solid var(--bord);
-  display: flex; flex-direction: column; gap: 12px; padding: 14px;
-}
-.bloc-vehicule { display: flex; align-items: center; justify-content: space-between; background: #fff; border-radius: var(--rayon); padding: 12px 14px; border: 1px solid var(--bord); }
-.bloc-vehicule strong { font-size: 20px; display: block; }
-.bloc-vehicule small { color: var(--doux); }
-.statut-veh { color: #fff; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
-.mission { background: #fff; border: 1px solid var(--bord); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-.mission h2 { margin: 0; font-size: 20px; }
-.mission.vide { text-align: center; color: var(--doux); }
-.mission.vide h2 { color: var(--texte); }
-.mission.urgente { border: 3px solid var(--ambre); animation: clignote 1s ease-in-out infinite alternate; }
-.mission.urgente h2 { color: var(--ambre); text-transform: uppercase; letter-spacing: 1px; }
-@keyframes clignote { from { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); } to { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); } }
-@media (prefers-reduced-motion: reduce) { .mission.urgente { animation: none; } }
-.details { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
-.details .meta { margin: 0; }
-.distance { font-size: 28px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
-.choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.compte { margin: 0; color: var(--doux); font-size: 13px; text-align: center; }
-.compte strong { color: var(--texte); font-size: 16px; }
-.bloc-messages { background: #fff; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 12px 14px; }
-.bloc-messages h3 { margin: 0 0 8px; font-size: 14px; }
-.rapides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.rapides .btn { white-space: normal; padding: 10px 6px; }
-#form-msg { display: flex; gap: 6px; margin-top: 8px; }
-#form-msg input { flex: 1; min-width: 0; font: inherit; padding: 8px; border: 1px solid var(--bord); border-radius: 6px; }
+/* App Terrain (tablette embarquée) : styles spécifiques (le socle est dans /commun/css/base.css).
+   Cibles tactiles plus grandes que sur le QG. */
 
+.terrain { position: absolute; inset: 0; --panneau: 400px; }
+
+.panneau-terrain {
+  position: absolute; z-index: 4; top: var(--sous-barre); right: var(--marge);
+  max-height: calc(100% - var(--sous-barre) - var(--marge)); width: var(--panneau); overflow-y: auto; border-radius: var(--r-l);
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  scrollbar-width: thin; scrollbar-color: var(--remplissage-fort) transparent;
+}
+/* les commandes de carte restent à gauche du panneau */
+.terrain .mapboxgl-ctrl-top-right, .terrain .mapboxgl-ctrl-bottom-right { right: calc(var(--panneau) + var(--marge) * 2); }
+.recentrer { top: var(--sous-barre); left: var(--marge); height: 36px; padding: 0 14px; box-shadow: var(--ombre); }
+
+.bloc-vehicule {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--plaque); border: 0.5px solid var(--separateur); border-radius: var(--r-m); padding: 12px 14px;
+}
+.bloc-vehicule small { display: block; color: var(--doux); font-size: 12px; }
+.bloc-vehicule strong { display: block; font: 600 22px/1.15 var(--police-titre); }
+.statut-veh {
+  display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; padding: 5px 11px; border-radius: 6px;
+  color: color-mix(in srgb, var(--c) 75%, var(--texte)); background: color-mix(in srgb, var(--c) 15%, transparent);
+}
+.statut-veh::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+/* ---------- mission ---------- */
+.mission {
+  background: var(--plaque); border: 0.5px solid var(--separateur); border-radius: var(--r-m); padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.mission h2 { margin: 0; font: 600 18px/1.2 var(--police-titre); }
+.mission.vide { text-align: center; color: var(--doux); padding: 28px 16px; }
+.mission.vide h2 { color: var(--texte); }
+.mission.vide p { margin: 0; }
+/* alerte fonctionnelle : nouvelle mission à accepter sous 10 s */
+.mission.urgente { border: 2px solid var(--orange); background: color-mix(in srgb, var(--orange) 10%, var(--plaque)); animation: appel 1s ease-in-out infinite alternate; }
+.mission.urgente h2 { color: color-mix(in srgb, var(--orange) 80%, var(--texte)); }
+@keyframes appel { to { border-color: color-mix(in srgb, var(--orange) 35%, transparent); } }
+.details { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.details .meta { margin: 0; }
+.distance { font: 600 32px/1 var(--police-titre); margin: 2px 0; font-variant-numeric: tabular-nums; }
+.choix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compte { margin: 0; color: var(--doux); font-size: 12px; text-align: center; }
+.compte strong { color: var(--texte); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ---------- messages au QG ---------- */
+.bloc-messages { background: var(--plaque); border: 0.5px solid var(--separateur); border-radius: var(--r-m); padding: 12px; }
+.bloc-messages h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--doux); }
+.rapides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rapides .btn { white-space: normal; height: auto; min-height: 44px; padding: 8px; }
+#form-msg { display: flex; gap: 6px; margin-top: 8px; }
+#form-msg input { flex: 1; min-width: 0; height: 36px; }
+#form-msg .btn { height: 36px; }
 
 @media (max-width: 900px) {
-  .terrain { flex-direction: column-reverse; }
-  .panneau-terrain { width: 100%; height: 50%; border: 0; border-left: 0; border-bottom: 1px solid var(--bord); }
+  .panneau-terrain { top: auto; bottom: var(--marge); left: var(--marge); right: var(--marge); width: auto; max-height: 52%; }
+  .terrain .mapboxgl-ctrl-top-right, .terrain .mapboxgl-ctrl-bottom-right { right: var(--marge); }
+}
+
+/* ---------------------------------------------------------------- guidage GPS (façon Waze) */
+.guidage {
+  position: absolute; z-index: 5; top: var(--sous-barre); left: var(--marge);
+  width: min(380px, calc(100% - var(--panneau) - 3 * var(--marge) - 50px));
+  border-radius: 14px; overflow: hidden; box-shadow: var(--ombre);
+  background: var(--panneau-fond); border: 0.5px solid var(--verre-bord);
+}
+.guidage[hidden] { display: none; }
+.guidage-haut {
+  display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+  background: #0a7cff; color: #fff;
+}
+.guidage-haut[data-type="arrive"] { background: #248a3d; }
+.guidage-icone { flex: none; width: 46px; height: 46px; display: grid; place-items: center; }
+.guidage-icone svg { width: 44px; height: 44px; transition: transform .3s ease; }
+.guidage-texte { display: flex; flex-direction: column; min-width: 0; }
+.guidage-texte strong { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.guidage-texte span { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .95; }
+.guidage-bas {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 9px 16px;
+  font-size: 12.5px; color: var(--doux);
+}
+.guidage-bas strong { font-size: 15px; color: var(--texte); font-variant-numeric: tabular-nums; }
+.guidage-bas .bouchon { color: #ff3b30; font-weight: 600; }
+.guidage-bas .vers { margin-left: auto; font-weight: 500; }
+.guidage:not([hidden]) ~ .recentrer { top: calc(var(--sous-barre) + 140px); }
+
+@media (max-width: 900px) {
+  .guidage { width: calc(100% - 2 * var(--marge) - 50px); }
 }

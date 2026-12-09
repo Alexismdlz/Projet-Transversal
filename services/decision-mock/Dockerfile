@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY data.js server.js ./
+COPY data.js trafic.js server.js ./
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \

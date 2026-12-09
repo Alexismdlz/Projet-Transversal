@@ -1,6 +1,8 @@
 {
   "realm": "sdmis",
   "displayName": "SDMIS — Supervision",
+  "displayNameHtml": "Supervision des secours — Métropole de Lyon",
+  "loginTheme": "sdmis",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
