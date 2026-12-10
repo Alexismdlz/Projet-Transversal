@@ -5,4 +5,4 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
-.obsidian/workspace.json
+**/.obsidian/workspace.json
